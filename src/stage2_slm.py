@@ -79,6 +79,7 @@ class Stage2SLM:
         pld_num_tokens: int = 5,
         use_control_token: bool = True,
     ) -> None:
+        import os
         import torch
         from transformers import AutoModelForCausalLM, AutoModelForSeq2SeqLM, AutoTokenizer
 
@@ -88,9 +89,19 @@ class Stage2SLM:
         self.pld_num_tokens = pld_num_tokens
         self.use_control_token = use_control_token
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        if self.device == "cpu":
+            torch.set_num_threads(min(4, os.cpu_count() or 4))
 
         model_ref = str(model_id_or_dir)
-        self.tokenizer = AutoTokenizer.from_pretrained(model_ref, trust_remote_code=True)
+        tok_ref = (
+            str(lora_adapter_dir)
+            if (lora_adapter_dir is not None and (Path(lora_adapter_dir) / "tokenizer_config.json").exists())
+            else model_ref
+        )
+        try:
+            self.tokenizer = AutoTokenizer.from_pretrained(tok_ref, trust_remote_code=True)
+        except TypeError:
+            self.tokenizer = AutoTokenizer.from_pretrained(tok_ref, use_fast=False, trust_remote_code=True)
         if self.arch == "causal" and self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
 
@@ -101,7 +112,10 @@ class Stage2SLM:
         else:
             dtype = torch.float32
         loader = AutoModelForCausalLM if self.arch == "causal" else AutoModelForSeq2SeqLM
-        self.model = loader.from_pretrained(model_ref, torch_dtype=dtype, trust_remote_code=True)
+        try:
+            self.model = loader.from_pretrained(model_ref, dtype=dtype, trust_remote_code=True)
+        except TypeError:
+            self.model = loader.from_pretrained(model_ref, torch_dtype=dtype, trust_remote_code=True)
 
         if lora_adapter_dir is not None:
             from peft import PeftModel
@@ -128,6 +142,8 @@ class Stage2SLM:
             "max_new_tokens": max_new_tokens,
             "do_sample": False,
         }
+        if self.tokenizer.pad_token_id is not None:
+            gen_kwargs["pad_token_id"] = self.tokenizer.pad_token_id
         pld_active = False
         if self.use_pld and self.pld_num_tokens > 0:
             gen_kwargs["prompt_lookup_num_tokens"] = self.pld_num_tokens

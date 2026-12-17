@@ -104,22 +104,6 @@
       min-width: 225px;
     }
 
-    .toggle-slow {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      color: var(--muted);
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      padding: 6px 10px;
-      cursor: pointer;
-      user-select: none;
-    }
-    .toggle-slow input { accent-color: var(--accent); margin: 0; }
-    .toggle-slow.disabled { opacity: 0.48; cursor: not-allowed; }
-
     .presets {
       display: flex;
       flex-wrap: wrap;
@@ -327,10 +311,9 @@
           <button type="button" id="btn-formal" aria-pressed="false">Formal</button>
         </div>
         <select id="model-select" class="model-pick" aria-label="Chọn mô hình Stage 1"></select>
-        <label class="toggle-slow" id="slow-label" title="Chỉ gọi Stage 2 khi Stage 1 thiếu tự tin (cần FIT_AI_API_KEYS trong .env)">
-          <input type="checkbox" id="slow-toggle" />
-          <span>Slow Path (Qwen-27B)</span>
-        </label>
+        <select id="stage2-select" class="model-pick" aria-label="Chọn mô hình Stage 2 Slow Path (100% Offline)">
+          <option value="off">Slow Path: Tắt (chỉ Tầng 1)</option>
+        </select>
       </div>
     </header>
 
@@ -340,6 +323,7 @@
       <button type="button" class="chip" data-mode="casual" data-text="hôm nay tui code Python fix bug xog đi an bún bò ko b ơi">Chat Việt–Anh</button>
       <button type="button" class="chip" data-mode="formal" data-text="e gui a file report_final.pdf qua https://example.com nha, tks a nhiu">Teencode sang Formal</button>
       <button type="button" class="chip" data-mode="formal" data-text="mik dg o truong hcoj bai de chuan bi thi cuoi ky">Gõ không dấu + lỗi phím</button>
+      <button type="button" class="chip" data-mode="formal" data-text="Bộ học sjnk dỏi thì phải lun thân thiện còn học sjnk truq bìk thì xấu xa à?">Teencode khó (kích hoạt Tầng 2)</button>
       <button type="button" class="chip" data-mode="formal" data-text="Chính phủ đã ban hành nghị định mới nhằm thúc đẩy chuyển đổi số quốc gia.">Câu sạch (kiểm tra Over-Corr)</button>
     </section>
 
@@ -389,8 +373,7 @@
     const inputEl = document.getElementById("input-text");
     const outputEl = document.getElementById("output-view");
     const modelSel = document.getElementById("model-select");
-    const slowToggle = document.getElementById("slow-toggle");
-    const slowLabel = document.getElementById("slow-label");
+    const stage2Sel = document.getElementById("stage2-select");
     const btnCasual = document.getElementById("btn-casual");
     const btnFormal = document.getElementById("btn-formal");
     const charCount = document.getElementById("char-count");
@@ -418,7 +401,7 @@
     btnCasual.addEventListener("click", () => setMode("casual"));
     btnFormal.addEventListener("click", () => setMode("formal"));
     modelSel.addEventListener("change", () => runNormalize());
-    slowToggle.addEventListener("change", () => runNormalize());
+    stage2Sel.addEventListener("change", () => runNormalize());
 
     document.getElementById("btn-run").addEventListener("click", () => runNormalize());
     document.getElementById("btn-clear").addEventListener("click", () => {
@@ -504,7 +487,8 @@
       const edits = data.edits || [];
       if (data.used_slow_path) {
         inspectBody.className = "inspect-empty";
-        inspectBody.textContent = "Câu này đã được chuyển lên Stage 2 Slow Path (Qwen-27B) vì độ tự tin Stage 1 thấp hoặc cần mở rộng đa từ.";
+        const pldTag = data.used_pld ? " · Prompt Lookup Decoding (PLD) bật" : "";
+        inspectBody.textContent = `Câu này đã được chuyển lên Tầng 2 cục bộ (${data.stage2_model}${pldTag}) vì độ tự tin Tầng 1 thấp hoặc cần mở rộng đa từ — 100% offline, không dùng API.`;
         return;
       }
       if (edits.length === 0) {
@@ -536,6 +520,10 @@
       const text = inputEl.value;
       if (!text.trim()) return;
       const mySeq = ++reqSeq;
+      if (stage2Sel.value !== "off") {
+        pathBadge.className = "badge badge-slow";
+        pathBadge.textContent = "Đang chạy Cascade 2 tầng cục bộ...";
+      }
       try {
         const resp = await fetch("/api/normalize", {
           method: "POST",
@@ -544,7 +532,7 @@
             text,
             mode,
             model: modelSel.value,
-            enable_slow_path: slowToggle.checked,
+            stage2_model: stage2Sel.value,
           }),
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -556,10 +544,10 @@
 
         latVal.textContent = `${data.latency_ms.toFixed(1)} ms`;
         confVal.textContent = `mean ${(data.mean_confidence * 100).toFixed(1)}% · min ${(data.min_confidence * 100).toFixed(1)}%`;
-        editCount.textContent = `${(data.edits || []).length} chỉnh sửa`;
+        editCount.textContent = data.used_slow_path ? "Stage 2 rewrite" : `${(data.edits || []).length} chỉnh sửa`;
         if (data.used_slow_path) {
           pathBadge.className = "badge badge-slow";
-          pathBadge.textContent = "Slow Path · Stage 2 Escalated";
+          pathBadge.textContent = `Slow Path · ${data.stage2_model}${data.used_pld ? " +PLD" : ""} (Offline)`;
         } else {
           pathBadge.className = "badge badge-fast";
           pathBadge.textContent = "Fast Path · Local ONNX INT8";
@@ -576,9 +564,12 @@
         modelSel.innerHTML = (info.models || [])
           .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`)
           .join("");
-        if (!info.slow_path_available) {
-          slowToggle.disabled = true;
-          slowLabel.classList.add("disabled");
+        const s2Opts = ['<option value="off">Slow Path: Tắt (chỉ Tầng 1)</option>'].concat(
+          (info.stage2_models || []).map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`)
+        );
+        stage2Sel.innerHTML = s2Opts.join("");
+        if ((info.stage2_models || []).length === 0) {
+          stage2Sel.disabled = true;
         }
         inputEl.value = "hôm nay tui code Python fix bug xog đi an bún bò ko b ơi";
         charCount.textContent = `${inputEl.value.length} ký tự`;
