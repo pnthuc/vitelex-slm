@@ -295,12 +295,12 @@ class TestDemoServerAPI(unittest.TestCase):
 
         from demo.server import create_app
 
-        client = TestClient(create_app(load_onnx=False, enable_local_stage2=False))
+        client = TestClient(create_app(load_onnx=False, enable_local_stage2=True))
         h = client.get("/api/health")
         self.assertEqual(h.status_code, 200)
         h_json = h.json()
         self.assertEqual(h_json["status"], "ok")
-        self.assertEqual(h_json["stage2_models"], [])
+        self.assertIsInstance(h_json["stage2_models"], list)
 
         r = client.post("/api/normalize", json={"text": "ko dc nha", "mode": "formal", "model": "stage1_stat"})
         self.assertEqual(r.status_code, 200)

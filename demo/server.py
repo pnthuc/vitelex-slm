@@ -9,6 +9,7 @@ Open:
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import importlib.util
 import sys
 import threading
@@ -107,8 +108,6 @@ class ModelRegistry:
             # ViT5 legacy SentencePiece Unigram tokenizer requires transformers < 5.0
             tf_major = 4
             try:
-                import importlib.metadata
-
                 tf_major = int(importlib.metadata.version("transformers").split(".")[0])
             except Exception:
                 pass
