@@ -20,6 +20,7 @@ from .vietnamese_phonology import (
     CHAR_TO_VOWEL_TONE,
     VOWEL_TONE_TABLE,
     apply_tone_to_rhyme,
+    is_valid_vietnamese_syllable,
     normalize_nfc,
     parse_syllable,
     strip_all_diacritics,
@@ -132,6 +133,129 @@ TONE_CONFUSIONS: Dict[int, List[int]] = {
     5: [1],
 }
 
+# Regional coda & vowel-rhyme confusions (Error #10: hào quang<->hào quan, bước<->bức, kỹ<->kỉ)
+REGIONAL_CODA_SWAPS: Tuple[Tuple[str, str], ...] = (
+    ("ng", "n"), ("n", "ng"),
+    ("nh", "n"), ("n", "nh"),
+    ("ch", "c"), ("c", "ch"),
+    ("t", "c"), ("c", "t"),
+    ("p", "t"), ("t", "p"),
+)
+
+REGIONAL_VOWEL_SWAPS: Tuple[Tuple[str, str], ...] = (
+    ("ươ", "ư"), ("ư", "ươ"),
+    ("uô", "u"), ("u", "uô"),
+    ("iê", "i"), ("yê", "iê"),
+    ("i", "y"), ("y", "i"),
+)
+
+# Common Vietnamese compound formal phrases -> realistic social/hybrid abbreviations (Error #13)
+COMPOUND_TEENCODE_MAP: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+    ("đại học", ("đh", "dh", "ddhoc", "dai hoc")),
+    ("sinh viên", ("sv", "svien", "s viên")),
+    ("học sinh", ("hs", "hsinh", "hcoj sjnk")),
+    ("trung bình", ("tb", "truq bìk", "trung bih")),
+    ("mọi người", ("mn", "mng", "moi ng")),
+    ("không biết", ("k bt", "ko bit", "ko bik", "khong biet")),
+    ("bình thường", ("bth", "bt", "bthuong")),
+    ("được không", ("dc ko", "đc k", "dc k", "dduowcj ko")),
+    ("hôm nay", ("hnay", "hôm ny", "hom nay")),
+    ("hôm qua", ("hqua", "hôm qa", "hom qua")),
+    ("như thế nào", ("ntn", "như nào", "nhu the nao")),
+    ("cảm ơn", ("tks", "cam on", "cám ơn", "thanks")),
+    ("người yêu", ("ny", "ng iu", "ng yêu")),
+    ("khách sạn", ("ks", "ksan", "khach san")),
+    ("mình đang", ("mik dg", "mk đg", "m đang")),
+    ("tiếng việt", ("tv", "tieengs viet", "tieng viet")),
+    ("dễ thương", ("dth", "dthuong", "dễ thg")),
+    ("phát triển", ("pt", "ptrien", "phat trien")),
+    ("giảng viên", ("gv", "gvien", "giảng v")),
+    ("thời gian", ("tg", "tgian", "thoi gian")),
+    ("bài tập", ("bt", "btap", "bai tap")),
+    ("không thể", ("ko thể", "k thể", "ko the")),
+    ("của mình", ("của mik", "của mk", "cua mik")),
+    ("với nhau", ("vs nhau", "với nh", "vs nh")),
+    ("nhiều", ("nhìu", "nhiu", "nhiuu")),
+    ("luôn", ("lun", "luon", "luoon")),
+    ("nhưng", ("nhg", "nhưg", "nhung")),
+    ("trường", ("trg", "trưg", "truong")),
+    ("người", ("ng", "ngưi", "nguoi")),
+    ("không", ("ko", "k", "kh", "khong")),
+    ("được", ("dc", "đc", "duoc")),
+    ("cũng", ("cx", "cug", "cung")),
+    ("với", ("vs", "vơi", "voi")),
+)
+
+_EN_TONE_KEY_TO_ID = {"s": 2, "f": 1, "r": 3, "x": 4, "j": 5}
+_ASCII_VOWEL_HAT = {"a": "â", "e": "ê", "o": "ô", "u": "ư"}
+
+
+def simulate_key_insertion(syllable: str, rng: random.Random) -> Tuple[str, str]:
+    """Error #5: Simulate stuck key / stretched char (`không -> khôong`, `quá -> quáaaa`) or accidental neighbor insert."""
+    if len(syllable) < 2:
+        return syllable, "none"
+    if rng.random() < 0.72:
+        # Repeat a vowel or trailing char (1-3 extra copies)
+        vowel_idx = [i for i, ch in enumerate(syllable) if ch.lower() in CHAR_TO_VOWEL_TONE]
+        pos = rng.choice(vowel_idx) if (vowel_idx and rng.random() < 0.65) else len(syllable) - 1
+        ch = syllable[pos]
+        # Strip tone on repeated copy ~50% of the time (`khôong` vs `quáaaa`)
+        base_ch = strip_all_diacritics(ch) if (pos < len(syllable) - 1 and rng.random() < 0.5) else ch
+        reps = rng.choices([1, 2, 3], weights=[0.55, 0.30, 0.15], k=1)[0]
+        mutated = syllable[: pos + 1] + (base_ch * reps) + syllable[pos + 1 :]
+        return normalize_nfc(mutated), "key_insertion_repeat"
+    # Accidental neighboring key hit while pressing a letter (`làm -> làmn`, `học -> họcj`)
+    telex_forms = decompose_to_telex(syllable)
+    pos = rng.randint(0, len(syllable) - 1)
+    base_ascii = strip_all_diacritics(syllable[pos].lower())
+    nbrs = QWERTY_NEIGHBORS.get(base_ascii, [])
+    if nbrs:
+        extra = rng.choice([k for k, d in nbrs if d <= 1.25] or [nbrs[0][0]])
+        return normalize_nfc(syllable[: pos + 1] + extra + syllable[pos + 1 :]), "key_insertion_neighbor"
+    if telex_forms:
+        return telex_forms[0] + telex_forms[0][-1], "key_insertion_repeat"
+    return syllable, "none"
+
+
+def simulate_ime_english_corruption(word: str, rng: random.Random) -> Tuple[str, str]:
+    """Error #6: Simulate UniKey/EVKey Vietnamese Telex accidentally mangling an English word.
+
+    Examples: `web -> ưeb`, `code -> côde`, `fix -> fĩ`, `test -> tét`, `server -> sẻver`,
+    `google -> gôgle`, `add -> ađ`, `workflow -> ưorkflơ`, `screen -> scrên`.
+    """
+    low = word.lower()
+    if len(low) < 2 or not low.isascii() or not low.isalpha():
+        return word, "none"
+
+    cands: List[str] = []
+    # 1. 'w' -> 'ư' / 'aw'->'ă' / 'ow'->'ơ' / 'uw'->'ư' (`web -> ưeb`, `workflow -> ưorkflơ`)
+    if "w" in low:
+        m = low.replace("aw", "ă").replace("ow", "ơ").replace("uw", "ư").replace("w", "ư")
+        if m != low:
+            cands.append(m)
+    # 2. Double-char IME fold: dd->đ, aa->â, ee->ê, oo->ô (`google -> gôgle`, `screen -> scrên`, `add -> ađ`)
+    for seq, rep in (("dd", "đ"), ("ee", "ê"), ("oo", "ô"), ("aa", "â")):
+        if seq in low:
+            cands.append(low.replace(seq, rep, 1))
+    # 3. Vowel + Telex tone key s/f/r/x/j eaten onto vowel (`fix -> fĩ`, `test -> tét`, `server -> sẻver`, `push -> púh`)
+    for i in range(len(low) - 1):
+        if low[i] in "aeiouy" and low[i + 1] in _EN_TONE_KEY_TO_ID:
+            tid = _EN_TONE_KEY_TO_ID[low[i + 1]]
+            toned = VOWEL_TONE_TABLE.get(low[i], (low[i],) * 6)[tid]
+            cands.append(low[:i] + toned + low[i + 2 :])
+    # 4. Accidental circumflex/horn on first English vowel (`code -> côde`, `file -> filê`)
+    v_pos = [i for i, ch in enumerate(low) if ch in _ASCII_VOWEL_HAT]
+    if v_pos and (not cands or rng.random() < 0.25):
+        p = rng.choice(v_pos)
+        cands.append(low[:p] + _ASCII_VOWEL_HAT[low[p]] + low[p + 1 :])
+
+    if not cands:
+        return word, "none"
+    picked = rng.choice(cands)
+    if word[0].isupper():
+        picked = picked[0].upper() + picked[1:]
+    return normalize_nfc(picked), "ime_english_mangle"
+
 
 def simulate_telex_slip(syllable: str, rng: random.Random) -> Tuple[str, str]:
     """Corrupt a valid Vietnamese syllable by simulating a realistic Telex + QWERTY slip.
@@ -147,10 +271,13 @@ def simulate_telex_slip(syllable: str, rng: random.Random) -> Tuple[str, str]:
         return syllable, "none"
 
     op = rng.choices(
-        ["qwerty_sub", "transpose", "drop_modifier", "drop_coda_char", "raw_telex_leak"],
-        weights=[0.42, 0.20, 0.14, 0.14, 0.10],
+        ["qwerty_sub", "transpose", "drop_modifier", "drop_coda_char", "key_insert", "raw_telex_leak"],
+        weights=[0.36, 0.18, 0.12, 0.12, 0.12, 0.10],
         k=1,
     )[0]
+
+    if op == "key_insert":
+        return simulate_key_insertion(syllable, rng)
 
     if op == "qwerty_sub":
         # Prefer corrupting the tone/modifier key or last 2 keys (most realistic Telex slip!)
@@ -210,23 +337,231 @@ def simulate_missing_diacritic(syllable: str, rng: random.Random) -> Tuple[str, 
     return syllable, "none"
 
 
+def simulate_rhyme_coda_error(syllable: str, rng: random.Random) -> Tuple[str, str]:
+    """Error #10: Simulate Vietnamese rhyme/coda confusions (`n<->ng`, `t<->c`, `ươ<->ư`, `i<->y`)."""
+    parsed = parse_syllable(syllable)
+    if parsed is None:
+        return syllable, "none"
+    onset, rhyme, tone_id = parsed
+    cands: List[str] = []
+
+    for old_coda, new_coda in REGIONAL_CODA_SWAPS:
+        if rhyme.endswith(old_coda) and len(rhyme) > len(old_coda):
+            new_rhyme = rhyme[: -len(old_coda)] + new_coda
+            cand = normalize_nfc(onset + apply_tone_to_rhyme(new_rhyme, tone_id, onset=onset))
+            if cand != syllable and is_valid_vietnamese_syllable(cand):
+                cands.append(cand)
+
+    for old_v, new_v in REGIONAL_VOWEL_SWAPS:
+        if old_v in rhyme:
+            new_rhyme = rhyme.replace(old_v, new_v, 1)
+            cand = normalize_nfc(onset + apply_tone_to_rhyme(new_rhyme, tone_id, onset=onset))
+            if cand != syllable and is_valid_vietnamese_syllable(cand):
+                cands.append(cand)
+
+    if cands:
+        return rng.choice(cands), "regional_rhyme_coda"
+    return syllable, "none"
+
+
 def simulate_regional_error(syllable: str, rng: random.Random) -> Tuple[str, str]:
-    """Simulate common Vietnamese regional spelling mistakes (hỏi/ngã, s/x, ch/tr, l/n)."""
+    """Simulate common Vietnamese regional mistakes: hỏi/ngã (#8), onset s/x/tr/ch/l/n (#9), rhyme/coda (#10)."""
     parsed = parse_syllable(syllable)
     if parsed is None:
         return syllable, "none"
     onset, rhyme, tone_id = parsed
 
+    r = rng.random()
     # Try tone confusion (hỏi <-> ngã)
-    if tone_id in (3, 4) and rng.random() < 0.6:
+    if tone_id in (3, 4) and r < 0.40:
         new_tone = 4 if tone_id == 3 else 3
         mutated = onset + apply_tone_to_rhyme(rhyme, new_tone, onset=onset)
         return normalize_nfc(mutated), "regional_tone"
 
-    # Try onset confusion (s/x, ch/tr, l/n, d/gi/r)
+    # Try rhyme / coda swap (#10: n<->ng, t<->c, ươ<->ư, i<->y)
+    if r < 0.72:
+        mut_rc, st_rc = simulate_rhyme_coda_error(syllable, rng)
+        if mut_rc != syllable:
+            return mut_rc, st_rc
+
+    # Try onset confusion (#9: s/x, ch/tr, l/n, d/gi/r)
     if onset in REGIONAL_ONSET_SWAPS:
         new_onset = rng.choice(REGIONAL_ONSET_SWAPS[onset])
         mutated = new_onset + apply_tone_to_rhyme(rhyme, tone_id, onset=new_onset)
         return normalize_nfc(mutated), "regional_onset"
 
-    return syllable, "none"
+    # Fallback to rhyme/coda if onset didn't apply
+    return simulate_rhyme_coda_error(syllable, rng)
+
+
+def simulate_word_boundary_error(tokens: List[str], rng: random.Random, force_kind: str = "") -> Tuple[List[str], str]:
+    """Errors #11 & #12 (Stage 2 Seq2Seq/Causal specialty): glue 2 adjacent words (`đihọc`, `vàahệ`) or split 1 word (`đ ược`)."""
+    out = list(tokens)
+    if len(out) < 2:
+        return out, "none"
+
+    kind = force_kind or rng.choice(["glue", "split"])
+    if kind == "glue":
+        valid_pairs = [
+            i
+            for i in range(len(out) - 1)
+            if out[i].isalpha() and out[i + 1].isalpha() and len(out[i]) + len(out[i + 1]) <= 12
+        ]
+        if valid_pairs:
+            idx = rng.choice(valid_pairs)
+            # 25% of the time duplicate the trailing vowel while gluing (`và hệ -> vàahệ`, matching real VSEC typos)
+            glue_mid = out[idx][-1] if (rng.random() < 0.25 and out[idx][-1].lower() in "aeiouyăâêôơư") else ""
+            out[idx : idx + 2] = [out[idx] + glue_mid + out[idx + 1]]
+            return out, "word_glue"
+
+    if kind == "split" or not force_kind:
+        splittable = [i for i, w in enumerate(out) if w.isalpha() and len(w) >= 4 and is_valid_vietnamese_syllable(w.lower())]
+        if splittable:
+            idx = rng.choice(splittable)
+            w = out[idx]
+            cut = rng.randint(1, len(w) - 1)
+            out[idx : idx + 1] = [w[:cut], w[cut:]]
+            return out, "word_split"
+
+    return out, "none"
+
+
+def inject_compound_teencode_formal(sentence: str, rng: random.Random) -> Tuple[str, bool]:
+    """Error #13 (Formal mode only): inject realistic Vietnamese compound teencode + Telex hybrids (`sv`, `đh`, `ddhoc`, `k bt`)."""
+    low = normalize_nfc(sentence).lower()
+    changed = False
+    out = normalize_nfc(sentence)
+    hits = [item for item in COMPOUND_TEENCODE_MAP if item[0] in low]
+    if not hits:
+        return out, False
+    rng.shuffle(hits)
+    for phrase, variants in hits[: rng.randint(1, min(2, len(hits)))]:
+        pos = out.lower().find(phrase)
+        if pos == -1:
+            continue
+        before_ok = (pos == 0) or (not out[pos - 1].isalpha())
+        after_pos = pos + len(phrase)
+        after_ok = (after_pos == len(out)) or (not out[after_pos].isalpha())
+        if not (before_ok and after_ok):
+            continue
+        rep = rng.choice(variants)
+        if out[pos].isupper() and rep:
+            rep = rep[0].upper() + rep[1:]
+        out = out[:pos] + rep + out[after_pos:]
+        changed = True
+    return out, changed
+
+
+def corrupt_for_stage2_v2(
+    clean_target: str,
+    mode: str,
+    rng: random.Random,
+    force_profile: str = "",
+) -> Tuple[str, str]:
+    """Generate rich 14-error-type training/stress noise for Stage 2 v2 (`<casual>` & `<formal>`).
+
+    Profiles cover every previously missing error family:
+      - `insertion`     (#5: stuck key / stretched chars `khôong`, `quáaaa`)
+      - `ime_english`   (#6: UniKey/EVKey eating English `web->ưeb`, `code->côde`, `fix->fĩ`)
+      - `rhyme_coda`    (#10: `n<->ng`, `t<->c`, `ươ<->ư`, `i<->y`)
+      - `word_glue`     (#11: `đi học->đihọc`, `và hệ->vàahệ`)
+      - `word_split`    (#12: `được->đ ược`, `viên->viê n`)
+      - `teencode_mix`  (#13: formal compound teencode + Telex hybrid `sv dh`, `ddhoc`)
+      - `mixed_realistic` (combines 1-2 realistic errors from all families, plus ~12% clean identity)
+    """
+    text = normalize_nfc(clean_target.strip())
+    if not text:
+        return text, "none"
+
+    profile = force_profile or rng.choices(
+        ["mixed_realistic", "word_glue", "word_split", "rhyme_coda", "insertion", "ime_english", "teencode_mix", "clean"],
+        weights=[0.26, 0.14, 0.12, 0.14, 0.10, 0.06, 0.12 if mode == "formal" else 0.0, 0.06],
+        k=1,
+    )[0]
+    if profile == "clean":
+        return text, "clean"
+
+    if profile == "teencode_mix" and mode == "formal":
+        tc_text, changed = inject_compound_teencode_formal(text, rng)
+        if changed:
+            # Optionally layer 1 light Telex/diacritic slip on another word for true hybrid noise
+            toks = tc_text.split()
+            for i, w in enumerate(toks):
+                if is_valid_vietnamese_syllable(w.lower()) and rng.random() < 0.18:
+                    mut, _ = simulate_telex_slip(w.lower(), rng)
+                    toks[i] = mut[0].upper() + mut[1:] if w[0].isupper() and mut else mut
+            return " ".join(toks), "teencode_mix"
+        profile = "mixed_realistic"
+
+    toks = text.split()
+    if profile == "ime_english":
+        en_idx = [
+            i
+            for i, w in enumerate(toks)
+            if w.isascii() and w.isalpha() and len(w) >= 3 and not is_valid_vietnamese_syllable(w.lower())
+        ]
+        if en_idx:
+            for idx in rng.sample(en_idx, k=min(2, len(en_idx))):
+                mut, st = simulate_ime_english_corruption(toks[idx], rng)
+                if st != "none":
+                    toks[idx] = mut
+            return " ".join(toks), "ime_english"
+        profile = "insertion"
+
+    if profile == "word_glue":
+        out_t, st = simulate_word_boundary_error(toks, rng, force_kind="glue")
+        return " ".join(out_t), st
+
+    if profile == "word_split":
+        out_t, st = simulate_word_boundary_error(toks, rng, force_kind="split")
+        return " ".join(out_t), st
+
+    if profile == "insertion":
+        vn_idx = [i for i, w in enumerate(toks) if is_valid_vietnamese_syllable(w.lower()) and len(w) >= 3]
+        if vn_idx:
+            for idx in rng.sample(vn_idx, k=min(rng.randint(1, 2), len(vn_idx))):
+                mut, _ = simulate_key_insertion(toks[idx], rng)
+                toks[idx] = mut
+            return " ".join(toks), "insertion"
+        return text, "none"
+
+    if profile == "rhyme_coda":
+        vn_idx = [i for i, w in enumerate(toks) if is_valid_vietnamese_syllable(w.lower()) and len(w) >= 3]
+        rng.shuffle(vn_idx)
+        edited = 0
+        for idx in vn_idx:
+            mut, st = simulate_rhyme_coda_error(toks[idx].lower(), rng)
+            if st != "none" and mut != toks[idx].lower():
+                toks[idx] = mut[0].upper() + mut[1:] if toks[idx][0].isupper() else mut
+                edited += 1
+                if edited >= 2:
+                    break
+        return " ".join(toks), ("rhyme_coda" if edited else "none")
+
+    # `mixed_realistic`: combine word-level slips (Telex, insertion, coda, English IME) + occasional boundary error
+    for i, w in enumerate(toks):
+        low = w.lower()
+        if w.isascii() and w.isalpha() and len(w) >= 3 and not is_valid_vietnamese_syllable(low):
+            if rng.random() < 0.35:
+                mut, st = simulate_ime_english_corruption(w, rng)
+                if st != "none":
+                    toks[i] = mut
+            continue
+        if not is_valid_vietnamese_syllable(low):
+            continue
+        r = rng.random()
+        if r < 0.14:
+            mut, _ = simulate_telex_slip(low, rng)
+            toks[i] = mut[0].upper() + mut[1:] if w[0].isupper() and mut else mut
+        elif r < 0.22:
+            mut, _ = simulate_regional_error(low, rng)
+            toks[i] = mut[0].upper() + mut[1:] if w[0].isupper() and mut else mut
+        elif r < 0.28:
+            mut, _ = simulate_key_insertion(w, rng)
+            toks[i] = mut
+    if rng.random() < 0.28:
+        toks, _ = simulate_word_boundary_error(toks, rng)
+    out_s = " ".join(toks)
+    if mode == "formal" and rng.random() < 0.30:
+        out_s, _ = inject_compound_teencode_formal(out_s, rng)
+    return out_s, "mixed_realistic"

@@ -61,6 +61,8 @@ def main() -> None:
     parser.add_argument("--grad-accum", type=int, default=4)
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--lora-r", type=int, default=16)
+    parser.add_argument("--t5-full-lora", action="store_true", help="Include T5 FFN layers (wi, wo) in LoRA target_modules.")
+    parser.add_argument("--group-by-length", action="store_true", help="Group similar-length samples to cut padding overhead.")
     parser.add_argument("--pld-eval-limit", type=int, default=80)
     args = parser.parse_args()
 
@@ -92,7 +94,10 @@ def main() -> None:
 
     if args.arch == "seq2seq":
         model = AutoModelForSeq2SeqLM.from_pretrained(args.model_id, torch_dtype=dtype, trust_remote_code=True)
-        t_mods = ["q", "v", "k", "o"] if "t5" in args.model_id.lower() else ["q_proj", "v_proj", "k_proj", "out_proj"]
+        if is_t5:
+            t_mods = ["q", "v", "k", "o", "wi", "wo"] if args.t5_full_lora else ["q", "v", "k", "o"]
+        else:
+            t_mods = ["q_proj", "v_proj", "k_proj", "out_proj"]
         model = get_peft_model(
             model,
             LoraConfig(task_type=TaskType.SEQ_2_SEQ_LM, r=args.lora_r, lora_alpha=args.lora_r * 2, lora_dropout=0.05, target_modules=t_mods),
@@ -116,7 +121,11 @@ def main() -> None:
                 per_device_eval_batch_size=args.batch_size,
                 gradient_accumulation_steps=args.grad_accum,
                 learning_rate=args.lr,
+                lr_scheduler_type="cosine",
+                warmup_ratio=0.05,
                 weight_decay=0.01,
+                group_by_length=args.group_by_length,
+                dataloader_num_workers=2,
                 bf16=use_bf16,
                 fp16=use_fp16,
                 eval_strategy="epoch",
@@ -168,7 +177,11 @@ def main() -> None:
                 per_device_eval_batch_size=args.batch_size,
                 gradient_accumulation_steps=args.grad_accum,
                 learning_rate=args.lr,
+                lr_scheduler_type="cosine",
+                warmup_ratio=0.05,
                 weight_decay=0.01,
+                group_by_length=args.group_by_length,
+                dataloader_num_workers=2,
                 bf16=use_bf16,
                 fp16=use_fp16,
                 eval_strategy="epoch",

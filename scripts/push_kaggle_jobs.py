@@ -35,6 +35,8 @@ CASCADE_BUNDLE_SLUG = "vitelex-slm-cascade-bundle"
 KERNEL_S1_SLUG = "vitelex-slm-stage-1-fastpath"
 KERNEL_S2_SLUG = "vitelex-slm-stage-2-slowpath"
 KERNEL_CASCADE_SLUG = "vitelex-slm-full-cascade-eval"
+KERNEL_S2_QWEN_V2_SLUG = "vitelex-slm-stage2-qwen-v2"
+KERNEL_S2_VIT5_V2_SLUG = "vitelex-slm-stage2-vit5-v2"
 
 
 def _kaggle_env(token: str) -> Dict[str, str]:
@@ -170,7 +172,39 @@ def main() -> None:
     parser.add_argument("--cascade-eval", action="store_true", help="Upload Stage 2 adapters & launch Full Cascade Eval GPU job on Acc #1.")
     parser.add_argument("--cascade-status", action="store_true", help="Check status of Full Cascade Eval GPU job.")
     parser.add_argument("--cascade-pull", action="store_true", help="Pull final_paper_tables.md from Full Cascade Eval job.")
+    parser.add_argument("--stage2-v2", action="store_true", help="Upload updated 14-error v2 bundle & launch parallel Qwen3-0.6B v2 (Acc #1) + ViT5-base v2 (Acc #2) GPU jobs.")
+    parser.add_argument("--stage2-v2-status", action="store_true", help="Check live status of both Stage 2 v2 Kaggle GPU jobs.")
+    parser.add_argument("--stage2-v2-pull", action="store_true", help="Pull finished Stage 2 v2 adapters & Stress14/Blind benchmark reports.")
     args = parser.parse_args()
+
+    if args.stage2_v2:
+        print(f"=== [Acc #1: {u1}] Uploading v2 bundle & launching Qwen3-0.6B LoRA v2 (3 ep, r=32) ===")
+        upload_dataset(u1, t1)
+        time.sleep(15)
+        push_kernel(
+            u1, t1, KERNEL_S2_QWEN_V2_SLUG, "ViTelex SLM Stage2 Qwen3 v2",
+            ROOT / "kaggle/run_stage2_qwen_v2_kaggle.py",
+        )
+        print(f"\n=== [Acc #2: {u2}] Uploading v2 bundle & launching ViT5-base LoRA v2 (4 ep, r=32, full LoRA) ===")
+        upload_dataset(u2, t2)
+        time.sleep(15)
+        push_kernel(
+            u2, t2, KERNEL_S2_VIT5_V2_SLUG, "ViTelex SLM Stage2 ViT5 v2",
+            ROOT / "kaggle/run_stage2_vit5_v2_kaggle.py",
+        )
+        return
+    if args.stage2_v2_status:
+        _run_kaggle(["kernels", "status", f"{u1}/{KERNEL_S2_QWEN_V2_SLUG}"], t1)
+        _run_kaggle(["kernels", "status", f"{u2}/{KERNEL_S2_VIT5_V2_SLUG}"], t2)
+        return
+    if args.stage2_v2_pull:
+        oq = ROOT / "outputs/kaggle_stage2_v2_qwen"
+        ov = ROOT / "outputs/kaggle_stage2_v2_vit5"
+        oq.mkdir(parents=True, exist_ok=True)
+        ov.mkdir(parents=True, exist_ok=True)
+        _run_kaggle(["kernels", "output", f"{u1}/{KERNEL_S2_QWEN_V2_SLUG}", "-p", str(oq)], t1)
+        _run_kaggle(["kernels", "output", f"{u2}/{KERNEL_S2_VIT5_V2_SLUG}", "-p", str(ov)], t2)
+        return
 
     if args.cascade_eval:
         print(f"=== [Acc #1: {u1}] Uploading Cascade Eval bundle & launching Full Two-Stage Cascade GPU job ===")

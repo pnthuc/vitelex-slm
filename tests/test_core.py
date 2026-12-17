@@ -47,6 +47,48 @@ class TestCorePhonologyAndCandidates(unittest.TestCase):
         self.assertEqual(len(cands_push), 1)
         self.assertEqual(cands_push[0].channel, "protected")
 
+    def test_v2_14_error_noise_simulators(self) -> None:
+        import random
+        from src.qwerty_noise import (
+            corrupt_for_stage2_v2,
+            inject_compound_teencode_formal,
+            simulate_ime_english_corruption,
+            simulate_key_insertion,
+            simulate_rhyme_coda_error,
+            simulate_word_boundary_error,
+        )
+        from src.stage2_slm import is_plausible_stage2_rewrite
+
+        rng = random.Random(7)
+        ins, _ = simulate_key_insertion("không", rng)
+        self.assertGreater(len(ins), len("không"))
+
+        ime_en, st_en = simulate_ime_english_corruption("Windows", rng)
+        self.assertEqual(st_en, "ime_english_mangle")
+        self.assertNotEqual(ime_en, "Windows")
+
+        coda, st_rc = simulate_rhyme_coda_error("quang", rng)
+        self.assertEqual(st_rc, "regional_rhyme_coda")
+        self.assertNotEqual(coda, "quang")
+
+        glued, st_g = simulate_word_boundary_error(["đi", "học", "ngay"], rng, force_kind="glue")
+        self.assertEqual(st_g, "word_glue")
+        self.assertEqual(len(glued), 2)
+        self.assertTrue(is_plausible_stage2_rewrite(" ".join(glued), "đi học ngay", mode="formal"))
+
+        split_t, st_s = simulate_word_boundary_error(["được", "rồi"], rng, force_kind="split")
+        self.assertEqual(st_s, "word_split")
+        self.assertEqual(len(split_t), 3)
+        self.assertTrue(is_plausible_stage2_rewrite(" ".join(split_t), "được rồi", mode="formal"))
+
+        tc_s, ok_tc = inject_compound_teencode_formal("sinh viên đại học không biết", rng)
+        self.assertTrue(ok_tc)
+        self.assertNotEqual(tc_s, "sinh viên đại học không biết")
+
+        noisy, _ = corrupt_for_stage2_v2("Tôi cài Windows và fix bug rất nhanh", mode="formal", rng=rng, force_profile="ime_english")
+        self.assertNotEqual(noisy, "Tôi cài Windows và fix bug rất nhanh")
+        self.assertTrue(is_plausible_stage2_rewrite(noisy, "Tôi cài Windows và fix bug rất nhanh", mode="casual"))
+
 
 class TestFITAILLMClient(unittest.TestCase):
     def test_custom_ua_rotation_and_budget_retirement(self) -> None:
