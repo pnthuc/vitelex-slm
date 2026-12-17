@@ -9,7 +9,6 @@ Open:
 from __future__ import annotations
 
 import argparse
-import importlib.metadata
 import importlib.util
 import sys
 import threading
@@ -105,15 +104,7 @@ class ModelRegistry:
         self.labels["stage1_stat"] = "Stage1-Stat (Corpus Bigram, no weights)"
 
         if enable_local_stage2 and importlib.util.find_spec("peft") is not None:
-            # ViT5 legacy SentencePiece Unigram tokenizer requires transformers < 5.0
-            tf_major = 4
-            try:
-                tf_major = int(importlib.metadata.version("transformers").split(".")[0])
-            except Exception:
-                pass
             for key, label, base_id, arch, adapter_dir in STAGE2_SPECS:
-                if key == "vit5_base_lora" and tf_major >= 5:
-                    continue
                 if (adapter_dir / "adapter_model.safetensors").exists():
                     self.stage2_configs[key] = (label, base_id, arch, adapter_dir)
 

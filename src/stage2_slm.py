@@ -79,9 +79,15 @@ class Stage2SLM:
         pld_num_tokens: int = 5,
         use_control_token: bool = True,
     ) -> None:
+        import json
         import os
         import torch
-        from transformers import AutoModelForCausalLM, AutoModelForSeq2SeqLM, AutoTokenizer
+        from transformers import (
+            AutoModelForCausalLM,
+            AutoModelForSeq2SeqLM,
+            AutoTokenizer,
+            PreTrainedTokenizerFast,
+        )
 
         self.torch = torch
         self.arch = arch
@@ -101,7 +107,22 @@ class Stage2SLM:
         try:
             self.tokenizer = AutoTokenizer.from_pretrained(tok_ref, trust_remote_code=True)
         except TypeError:
-            self.tokenizer = AutoTokenizer.from_pretrained(tok_ref, use_fast=False, trust_remote_code=True)
+            # transformers 5.x breaks legacy SentencePiece Unigram (e.g. ViT5); load saved tokenizer.json directly.
+            tok_dir = Path(tok_ref)
+            tok_json = tok_dir / "tokenizer.json"
+            if tok_json.exists():
+                cfg_p = tok_dir / "tokenizer_config.json"
+                cfg = json.loads(cfg_p.read_text(encoding="utf-8")) if cfg_p.exists() else {}
+                def _tok_val(v, default):
+                    return str(v.get("content", default)) if isinstance(v, dict) else (str(v) if v else default)
+                self.tokenizer = PreTrainedTokenizerFast(
+                    tokenizer_file=str(tok_json),
+                    eos_token=_tok_val(cfg.get("eos_token"), "</s>"),
+                    pad_token=_tok_val(cfg.get("pad_token"), "<pad>"),
+                    unk_token=_tok_val(cfg.get("unk_token"), "<unk>"),
+                )
+            else:
+                self.tokenizer = AutoTokenizer.from_pretrained(tok_ref, use_fast=False, trust_remote_code=True)
         if self.arch == "causal" and self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
 
