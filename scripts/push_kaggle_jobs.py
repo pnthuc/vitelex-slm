@@ -35,7 +35,7 @@ CASCADE_BUNDLE_SLUG = "vitelex-slm-cascade-bundle"
 KERNEL_S1_SLUG = "vitelex-slm-stage-1-fastpath"
 KERNEL_S2_SLUG = "vitelex-slm-stage-2-slowpath"
 KERNEL_CASCADE_SLUG = "vitelex-slm-full-cascade-eval"
-KERNEL_S2_QWEN_V2_SLUG = "vitelex-slm-stage2-qwen-v2"
+KERNEL_S2_QWEN_V2_SLUG = "vitelex-slm-stage2-qwen3-v2"
 KERNEL_S2_VIT5_V2_SLUG = "vitelex-slm-stage2-vit5-v2"
 
 
