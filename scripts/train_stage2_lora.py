@@ -63,6 +63,7 @@ def main() -> None:
     parser.add_argument("--lora-r", type=int, default=16)
     parser.add_argument("--t5-full-lora", action="store_true", help="Include T5 FFN layers (wi, wo) in LoRA target_modules.")
     parser.add_argument("--group-by-length", action="store_true", help="Group similar-length samples to cut padding overhead.")
+    parser.add_argument("--fp16-base", action="store_true", help="Load frozen causal base weights in FP16 with FP32 LoRA params (saves ~6GB VRAM for 1.7B+ on T4).")
     parser.add_argument("--pld-eval-limit", type=int, default=80)
     args = parser.parse_args()
 
@@ -144,7 +145,8 @@ def main() -> None:
     else:
         if tokenizer.pad_token is None:
             tokenizer.pad_token = tokenizer.eos_token
-        model = AutoModelForCausalLM.from_pretrained(args.model_id, torch_dtype=dtype, trust_remote_code=True)
+        base_dtype = torch.float16 if (use_fp16 and args.fp16_base) else dtype
+        model = AutoModelForCausalLM.from_pretrained(args.model_id, torch_dtype=base_dtype, trust_remote_code=True)
         model.config.use_cache = False
         model = get_peft_model(
             model,
@@ -156,6 +158,11 @@ def main() -> None:
                 target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
             ),
         )
+        if use_fp16 and args.fp16_base:
+            # Keep trainable LoRA weights in FP32 so PyTorch AMP GradScaler unscales cleanly on T4
+            for p in model.parameters():
+                if p.requires_grad:
+                    p.data = p.data.float()
         model.print_trainable_parameters()
 
         def _prep_causal(row: Dict[str, str]):

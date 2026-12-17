@@ -37,6 +37,8 @@ KERNEL_S2_SLUG = "vitelex-slm-stage-2-slowpath"
 KERNEL_CASCADE_SLUG = "vitelex-slm-full-cascade-eval"
 KERNEL_S2_QWEN_V2_SLUG = "vitelex-slm-stage2-qwen3-v2"
 KERNEL_S2_VIT5_V2_SLUG = "vitelex-slm-stage2-vit5-v2"
+KERNEL_S2_QWEN17B_V2_SLUG = "vitelex-slm-stage2-qwen17b-v2"
+KERNEL_S1_V2_SLUG = "vitelex-slm-stage1-v2"
 
 
 def _kaggle_env(token: str) -> Dict[str, str]:
@@ -164,6 +166,8 @@ def main() -> None:
     load_dotenv_file(ROOT / ".env")
     u1, t1 = os.environ["KAGGLE_USERNAME_1"].strip(), os.environ["KAGGLE_API_TOKEN_1"].strip()
     u2, t2 = os.environ["KAGGLE_USERNAME_2"].strip(), os.environ["KAGGLE_API_TOKEN_2"].strip()
+    u3 = os.environ.get("KAGGLE_USERNAME_3", "").strip()
+    t3 = os.environ.get("KAGGLE_API_TOKEN_3", "").strip()
 
     parser = argparse.ArgumentParser(description="Upload bundle & manage Kaggle GPU jobs on 2 accounts")
     parser.add_argument("--all", action="store_true", help="Upload dataset + push BOTH GPU kernels.")
@@ -176,9 +180,35 @@ def main() -> None:
     parser.add_argument("--cascade-status", action="store_true", help="Check status of Full Cascade Eval GPU job.")
     parser.add_argument("--cascade-pull", action="store_true", help="Pull final_paper_tables.md from Full Cascade Eval job.")
     parser.add_argument("--stage2-v2", action="store_true", help="Upload updated 14-error v2 bundle & launch parallel Qwen3-0.6B v2 (Acc #1) + ViT5-base v2 (Acc #2) GPU jobs.")
-    parser.add_argument("--stage2-v2-status", action="store_true", help="Check live status of both Stage 2 v2 Kaggle GPU jobs.")
+    parser.add_argument("--stage2-v2-status", action="store_true", help="Check live status of all Stage 2 v2 Kaggle GPU jobs.")
     parser.add_argument("--stage2-v2-pull", action="store_true", help="Pull finished Stage 2 v2 adapters & Stress14/Blind benchmark reports.")
+    parser.add_argument("--qwen17b-v2", action="store_true", help="Upload v2 bundle to Acc #3 and launch Qwen3-1.7B LoRA v2 (Option B).")
+    parser.add_argument("--stage1-v2", action="store_true", help="Launch Stage 1 v2 (Soft-Masked BamiBERT & ViSoBERT ONNX INT8) on --target-acc.")
+    parser.add_argument("--target-acc", type=int, choices=[1, 2, 3], default=2, help="Target Kaggle account for --stage1-v2 (default: 2).")
     args = parser.parse_args()
+
+    if args.qwen17b_v2:
+        if not u3 or not t3:
+            raise RuntimeError("Thiếu KAGGLE_USERNAME_3 / KAGGLE_API_TOKEN_3 trong .env")
+        print(f"=== [Acc #3: {u3}] Uploading v2 bundle & launching Qwen3-1.7B LoRA v2 (2 ep, r=16, fp16-base) ===")
+        upload_dataset(u3, t3)
+        time.sleep(20)
+        push_kernel(
+            u3, t3, KERNEL_S2_QWEN17B_V2_SLUG, "ViTelex SLM Stage2 Qwen17B v2",
+            ROOT / "kaggle/run_stage2_qwen17b_v2_kaggle.py",
+        )
+        return
+    if args.stage1_v2:
+        acc_map = {1: (u1, t1), 2: (u2, t2), 3: (u3, t3)}
+        ua, ta = acc_map[args.target_acc]
+        if not ua or not ta:
+            raise RuntimeError(f"Thiếu thông tin Kaggle Acc #{args.target_acc} trong .env")
+        print(f"=== [Acc #{args.target_acc}: {ua}] Pushing Stage 1 v2 (Soft-Masked BamiBERT & ViSoBERT ONNX INT8) ===")
+        push_kernel(
+            ua, ta, KERNEL_S1_V2_SLUG, "ViTelex SLM Stage1 v2",
+            ROOT / "kaggle/run_stage1_v2_kaggle.py",
+        )
+        return
 
     if args.stage2_v2:
         print(f"=== [Acc #1: {u1}] Uploading v2 bundle & launching Qwen3-0.6B LoRA v2 (3 ep, r=32) ===")
@@ -199,6 +229,8 @@ def main() -> None:
     if args.stage2_v2_status:
         _run_kaggle(["kernels", "status", f"{u1}/{KERNEL_S2_QWEN_V2_SLUG}"], t1)
         _run_kaggle(["kernels", "status", f"{u2}/{KERNEL_S2_VIT5_V2_SLUG}"], t2)
+        if u3 and t3:
+            _run_kaggle(["kernels", "status", f"{u3}/{KERNEL_S2_QWEN17B_V2_SLUG}"], t3)
         return
     if args.stage2_v2_pull:
         oq = ROOT / "outputs/kaggle_stage2_v2_qwen"
@@ -207,6 +239,10 @@ def main() -> None:
         ov.mkdir(parents=True, exist_ok=True)
         _run_kaggle(["kernels", "output", f"{u1}/{KERNEL_S2_QWEN_V2_SLUG}", "-p", str(oq)], t1)
         _run_kaggle(["kernels", "output", f"{u2}/{KERNEL_S2_VIT5_V2_SLUG}", "-p", str(ov)], t2)
+        if u3 and t3:
+            o17 = ROOT / "outputs/kaggle_stage2_v2_qwen17b"
+            o17.mkdir(parents=True, exist_ok=True)
+            _run_kaggle(["kernels", "output", f"{u3}/{KERNEL_S2_QWEN17B_V2_SLUG}", "-p", str(o17)], t3)
         return
 
     if args.cascade_eval:
