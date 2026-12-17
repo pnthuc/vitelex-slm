@@ -1,0 +1,32 @@
+# Secrets & API credentials (NEVER commit!)
+.env
+.env.*
+!.env.example
+kaggle*.json
+secrets/
+
+# Virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Large datasets, model weights & training artifacts
+data/raw/
+data/benchmarks/
+data/distilled/
+data/distilled_smoke/
+data/processed/
+data/final/
+.kaggle_stage/
+checkpoints/
+outputs/
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+*.gguf
+*.zip

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>ViTelex-SLM</title>
+  <style>
+    body { width: 270px; margin: 0; padding: 14px; font-family: system-ui, -apple-system, sans-serif; color: #0F172A; background: #F8FAFC; font-size: 13px; }
+    h1 { margin: 0 0 10px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #94A3B8; display: inline-block; }
+    .dot.ok { background: #0E7490; }
+    .dot.err { background: #DC2626; }
+    label { display: block; margin: 10px 0 4px; font-weight: 600; color: #334155; }
+    select { width: 100%; padding: 6px 8px; border: 1px solid #CBD5E1; border-radius: 4px; background: #fff; color: #0F172A; }
+    .keys { margin-top: 12px; padding-top: 10px; border-top: 1px solid #E2E8F0; color: #475569; line-height: 1.55; font-size: 12px; }
+    kbd { background: #E2E8F0; padding: 1px 5px; border-radius: 3px; font-family: Consolas, monospace; font-size: 11px; color: #0F172A; }
+    a { color: #0E7490; text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>ViTelex-SLM <span id="status-dot" class="dot" title="Trạng thái server"></span></h1>
+  <div id="status-text" style="font-size:12px;color:#475569;">Đang kiểm tra server cục bộ...</div>
+
+  <label for="mode">Chế độ mặc định</label>
+  <select id="mode">
+    <option value="casual">Casual (giữ teencode, sửa lỗi phím/dấu)</option>
+    <option value="formal">Formal (chuẩn hóa toàn diện)</option>
+  </select>
+
+  <label for="model">Mô hình Stage 1 (ONNX INT8)</label>
+  <select id="model">
+    <option value="bamibert_softmasked">Soft-Masked BamiBERT (đa miền, VSEC #1)</option>
+    <option value="visobert_softmasked">Soft-Masked ViSoBERT (mạng xã hội #1)</option>
+    <option value="bamibert_dualhead">Dual-Head BamiBERT (1-pass nhanh nhất)</option>
+  </select>
+
+  <div class="keys">
+    <div><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> sửa ô đang gõ theo chế độ đã chọn</div>
+    <div><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> sửa ngay sang Formal</div>
+    <div style="margin-top:8px;"><a href="http://127.0.0.1:8765" target="_blank">Mở Web Studio cục bộ</a></div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
