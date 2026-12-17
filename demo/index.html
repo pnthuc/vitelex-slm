@@ -323,8 +323,8 @@
       </div>
       <div class="controls">
         <div class="segmented" role="group" aria-label="Chế độ chuẩn hóa">
-          <button type="button" id="btn-casual" class="active">Casual</button>
-          <button type="button" id="btn-formal">Formal</button>
+          <button type="button" id="btn-casual" class="active" aria-pressed="true">Casual</button>
+          <button type="button" id="btn-formal" aria-pressed="false">Formal</button>
         </div>
         <select id="model-select" class="model-pick" aria-label="Chọn mô hình Stage 1"></select>
         <label class="toggle-slow" id="slow-label" title="Chỉ gọi Stage 2 khi Stage 1 thiếu tự tin (cần FIT_AI_API_KEYS trong .env)">
@@ -409,7 +409,9 @@
     function setMode(next) {
       mode = next;
       btnCasual.classList.toggle("active", mode === "casual");
+      btnCasual.setAttribute("aria-pressed", String(mode === "casual"));
       btnFormal.classList.toggle("active", mode === "formal");
+      btnFormal.setAttribute("aria-pressed", String(mode === "formal"));
       runNormalize();
     }
 
@@ -478,25 +480,23 @@
         return;
       }
 
-      const editByRep = new Map();
-      edits.forEach((e, idx) => {
-        const key = e.replacement;
-        if (!editByRep.has(key)) editByRep.set(key, []);
-        editByRep.get(key).push({ ...e, _id: idx });
+      // Highlight edits sequentially on token boundaries so 1-word ('anh') & multi-word ('cảm ơn') both match safely.
+      let cursor = 0;
+      let html = "";
+      edits.forEach((item, idx) => {
+        const rep = item.replacement || "";
+        if (!rep) return;
+        const esc = rep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const re = new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, "u");
+        const m = re.exec(lastNormalized.slice(cursor));
+        if (!m) return;
+        const pos = cursor + m.index;
+        html += escapeHtml(lastNormalized.slice(cursor, pos));
+        const tip = `${item.original} -> ${rep} (${item.channel}, conf=${item.confidence})`;
+        html += `<span class="tok-edit" title="${escapeHtml(tip)}" data-eid="${idx}">${escapeHtml(rep)}</span>`;
+        cursor = pos + rep.length;
       });
-
-      const tokens = lastNormalized.split(/(\s+)/);
-      const html = tokens.map((tok) => {
-        if (/^\s+$/.test(tok)) return tok;
-        const clean = tok.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-        const bucket = editByRep.get(clean);
-        if (bucket && bucket.length > 0) {
-          const item = bucket.shift();
-          const tip = `${item.original} -> ${item.replacement} (${item.channel}, conf=${item.confidence})`;
-          return `<span class="tok-edit" title="${escapeHtml(tip)}" data-eid="${item._id}">${escapeHtml(tok)}</span>`;
-        }
-        return escapeHtml(tok);
-      }).join("");
+      html += escapeHtml(lastNormalized.slice(cursor));
       outputEl.innerHTML = html;
     }
 
