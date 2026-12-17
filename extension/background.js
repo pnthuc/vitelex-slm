@@ -1,7 +1,7 @@
 // Service worker proxy: avoids HTTPS mixed-content blocking when calling local 127.0.0.1 server.
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type !== "VITELEX_NORMALIZE") return false;
-  fetch("http://127.0.0.1:8765/api/normalize", {
+  fetch("http://127.0.0.1:8787/api/normalize", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(msg.payload),

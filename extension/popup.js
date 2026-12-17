@@ -11,7 +11,7 @@ chrome.storage.local.get({ mode: "casual", model: "bamibert_softmasked" }, (pref
 modeEl.addEventListener("change", () => chrome.storage.local.set({ mode: modeEl.value }));
 modelEl.addEventListener("change", () => chrome.storage.local.set({ model: modelEl.value }));
 
-fetch("http://127.0.0.1:8765/api/health")
+fetch("http://127.0.0.1:8787/api/health")
   .then((r) => r.json())
   .then((d) => {
     dotEl.className = "dot ok";

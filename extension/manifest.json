@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Khôi phục dấu, lỗi gõ Telex/QWERTY và chuẩn hóa tiếng Việt trực tiếp trong mọi ô nhập liệu (~15 ms local ONNX INT8).",
   "permissions": ["storage"],
-  "host_permissions": ["http://127.0.0.1:8765/*", "http://localhost:8765/*"],
+  "host_permissions": ["http://127.0.0.1:8787/*", "http://localhost:8787/*"],
   "action": {
     "default_popup": "popup.html",
     "default_title": "ViTelex-SLM"

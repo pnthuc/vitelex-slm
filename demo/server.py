@@ -1,9 +1,9 @@
 """ViTelex-SLM Phase 2 Local Server: Web Studio + Chrome Extension API.
 
 Run:
-    python demo/server.py --port 8765
+    python demo/server.py --port 8787
 Open:
-    http://127.0.0.1:8765
+    http://127.0.0.1:8787
 """
 
 from __future__ import annotations
@@ -180,7 +180,7 @@ def create_app(load_onnx: bool = True) -> FastAPI:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run ViTelex-SLM Local Demo & Extension Server")
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=8787)
     args = parser.parse_args()
 
     import uvicorn

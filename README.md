@@ -35,13 +35,13 @@ Chi tiết đầy đủ xem tại [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md), 
 
 ## 2. Chạy thử ngay (Phase 2: Web Studio & Chrome Extension)
 
-### 2.1. Chạy Web Studio cục bộ (`http://127.0.0.1:8765`)
+### 2.1. Chạy Web Studio cục bộ (`http://127.0.0.1:8787`)
 ```powershell
 pip install -r requirements.txt fastapi uvicorn
-python demo/server.py --port 8765
+python demo/server.py --port 8787
 ```
 * Tự động nạp các checkpoint ONNX INT8 trong `outputs/kaggle_stage1/` (chạy ~10–20 ms thuần CPU). Nếu chưa tải weights, server tự fallback sang `Stage1-Stat` để vẫn chạy thử được ngay.
-* Mở `http://127.0.0.1:8765` để gõ thử trực tiếp, chuyển đổi `Casual` / `Formal`, soi từng token sửa và xác suất phát hiện lỗi `Detector p_err`.
+* Mở `http://127.0.0.1:8787` để gõ thử trực tiếp, chuyển đổi `Casual` / `Formal`, soi từng token sửa và xác suất phát hiện lỗi `Detector p_err`.
 
 ### 2.2. Cài Chrome Extension (sửa trực tiếp trong mọi ô nhập liệu)
 1. Giữ `python demo/server.py` đang chạy cục bộ.
