@@ -35,6 +35,15 @@ Chi tiết đầy đủ xem tại [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md), 
 
 ## 2. Chạy thử ngay (Phase 2: Web Studio & Chrome Extension)
 
+### 2.0. Tải sẵn trọng số đã huấn luyện (GitHub Release [`v1.0.0`](https://github.com/pnthuc/vitelex-slm/releases/tag/v1.0.0))
+Giải nén thẳng vào thư mục gốc của repo (tự tạo đúng `outputs/kaggle_stage1/` và `outputs/kaggle_stage2/`):
+```powershell
+gh release download v1.0.0 -R pnthuc/vitelex-slm -D .
+Expand-Archive stage1-bamibert-softmasked-onnx-int8.zip -DestinationPath . -Force
+Expand-Archive stage1-visobert-softmasked-onnx-int8.zip -DestinationPath . -Force
+Expand-Archive stage2-lora-adapters.zip -DestinationPath . -Force
+```
+
 ### 2.1. Chạy Web Studio cục bộ (`http://127.0.0.1:8787`)
 ```powershell
 pip install -r requirements.txt fastapi uvicorn
