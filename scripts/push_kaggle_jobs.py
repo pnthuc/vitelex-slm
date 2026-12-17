@@ -80,11 +80,12 @@ def upload_dataset(username: str, token: str) -> None:
         stage = Path(tmp) / "bundle"
         stage.mkdir()
         build_clean_bundle(stage, username)
-        p = _run_kaggle(["datasets", "create", "-p", str(stage), "--dir-mode", "zip"], token)
-        if p.returncode != 0:
-            # Dataset already exists -> push a new version cleanly
-            p2 = _run_kaggle(["datasets", "version", "-p", str(stage), "-m", "Update ViTelex bundle", "--dir-mode", "zip"], token)
-            if p2.returncode != 0:
+        p = _run_kaggle(["datasets", "version", "-p", str(stage), "-m", "Update ViTelex v2 bundle", "--dir-mode", "zip"], token)
+        out_txt = (p.stdout + p.stderr).lower()
+        if p.returncode != 0 or "error" in out_txt or "not found" in out_txt or "404" in out_txt:
+            p2 = _run_kaggle(["datasets", "create", "-p", str(stage), "--dir-mode", "zip"], token)
+            out2 = (p2.stdout + p2.stderr).lower()
+            if p2.returncode != 0 or "error" in out2:
                 raise RuntimeError(f"Upload dataset thất bại cho {username}")
 
 
@@ -106,10 +107,12 @@ def upload_cascade_bundle(username: str, token: str) -> None:
             "licenses": [{"name": "CC0-1.0"}],
         }
         (stage / "dataset-metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-        p = _run_kaggle(["datasets", "create", "-p", str(stage), "--dir-mode", "zip"], token)
-        if p.returncode != 0:
-            p2 = _run_kaggle(["datasets", "version", "-p", str(stage), "-m", "Update cascade eval bundle", "--dir-mode", "zip"], token)
-            if p2.returncode != 0:
+        p = _run_kaggle(["datasets", "version", "-p", str(stage), "-m", "Update cascade eval bundle", "--dir-mode", "zip"], token)
+        out_txt = (p.stdout + p.stderr).lower()
+        if p.returncode != 0 or "error" in out_txt or "not found" in out_txt or "404" in out_txt:
+            p2 = _run_kaggle(["datasets", "create", "-p", str(stage), "--dir-mode", "zip"], token)
+            out2 = (p2.stdout + p2.stderr).lower()
+            if p2.returncode != 0 or "error" in out2:
                 raise RuntimeError(f"Upload cascade bundle thất bại cho {username}")
 
 
