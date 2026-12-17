@@ -60,9 +60,13 @@ def load_aligned_pairs(path: Path) -> List[Tuple[List[str], List[str]]]:
     return pairs
 
 
+def _keep_cap(orig: str, rep: str) -> str:
+    return (rep[0].upper() + rep[1:]) if (orig and rep and orig[0].isupper()) else rep
+
+
 def dynamic_corrupt_words(tgt_words: Sequence[str], rng: random.Random) -> List[str]:
-    """Generate fresh 1-to-1 word-aligned Telex/diacritic/regional noise on the fly each epoch."""
-    mode = rng.choices(["unaccented", "telex_mixed", "regional", "clean"], weights=[0.35, 0.40, 0.10, 0.15], k=1)[0]
+    """Generate fresh 1-to-1 word-aligned Telex/insertion/diacritic/regional/coda noise on the fly each epoch."""
+    mode = rng.choices(["unaccented", "telex_mixed", "regional", "clean"], weights=[0.28, 0.40, 0.18, 0.14], k=1)[0]
     if mode == "clean":
         return list(tgt_words)
     out: List[str] = []
@@ -72,17 +76,18 @@ def dynamic_corrupt_words(tgt_words: Sequence[str], rng: random.Random) -> List[
             out.append(w)
             continue
         if mode == "unaccented":
-            out.append(simulate_telex_slip(low, rng)[0] if rng.random() < 0.12 else strip_all_diacritics(low))
+            mut = simulate_telex_slip(low, rng)[0] if rng.random() < 0.12 else strip_all_diacritics(low)
+            out.append(_keep_cap(w, mut))
         elif mode == "telex_mixed":
             r = rng.random()
             if r < 0.30:
-                out.append(simulate_telex_slip(low, rng)[0])
+                out.append(_keep_cap(w, simulate_telex_slip(low, rng)[0]))
             elif r < 0.60:
-                out.append(strip_all_diacritics(low))
+                out.append(_keep_cap(w, strip_all_diacritics(low)))
             else:
                 out.append(w)
         else:
-            out.append(simulate_regional_error(low, rng)[0] if rng.random() < 0.35 else w)
+            out.append(_keep_cap(w, simulate_regional_error(low, rng)[0]) if rng.random() < 0.35 else w)
     return out
 
 

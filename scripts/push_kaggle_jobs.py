@@ -168,6 +168,8 @@ def main() -> None:
     u2, t2 = os.environ["KAGGLE_USERNAME_2"].strip(), os.environ["KAGGLE_API_TOKEN_2"].strip()
     u3 = os.environ.get("KAGGLE_USERNAME_3", "").strip()
     t3 = os.environ.get("KAGGLE_API_TOKEN_3", "").strip()
+    u4 = os.environ.get("KAGGLE_USERNAME_4", "").strip()
+    t4 = os.environ.get("KAGGLE_API_TOKEN_4", "").strip()
 
     parser = argparse.ArgumentParser(description="Upload bundle & manage Kaggle GPU jobs on 2 accounts")
     parser.add_argument("--all", action="store_true", help="Upload dataset + push BOTH GPU kernels.")
@@ -183,10 +185,13 @@ def main() -> None:
     parser.add_argument("--stage2-v2-status", action="store_true", help="Check live status of all Stage 2 v2 Kaggle GPU jobs.")
     parser.add_argument("--stage2-v2-pull", action="store_true", help="Pull finished Stage 2 v2 adapters & Stress14/Blind benchmark reports.")
     parser.add_argument("--qwen17b-v2", action="store_true", help="Upload v2 bundle to Acc #3 and launch Qwen3-1.7B LoRA v2 (Option B).")
-    parser.add_argument("--stage1-v2", action="store_true", help="Launch Stage 1 v2 (Soft-Masked BamiBERT & ViSoBERT ONNX INT8) on --target-acc.")
-    parser.add_argument("--target-acc", type=int, choices=[1, 2, 3], default=2, help="Target Kaggle account for --stage1-v2 (default: 2).")
+    parser.add_argument("--stage1-v2", action="store_true", help="Upload bundle (if needed) & launch Stage 1 v2 (Soft-Masked BamiBERT & ViSoBERT ONNX INT8) on --target-acc.")
+    parser.add_argument("--stage1-v2-status", action="store_true", help="Check live status of Stage 1 v2 job on --target-acc.")
+    parser.add_argument("--stage1-v2-pull", action="store_true", help="Pull finished Stage 1 v2 ONNX checkpoints from --target-acc.")
+    parser.add_argument("--target-acc", type=int, choices=[1, 2, 3, 4], default=4, help="Target Kaggle account for --stage1-v2 (default: 4).")
     args = parser.parse_args()
 
+    acc_map = {1: (u1, t1), 2: (u2, t2), 3: (u3, t3), 4: (u4, t4)}
     if args.qwen17b_v2:
         if not u3 or not t3:
             raise RuntimeError("Thiếu KAGGLE_USERNAME_3 / KAGGLE_API_TOKEN_3 trong .env")
@@ -199,15 +204,26 @@ def main() -> None:
         )
         return
     if args.stage1_v2:
-        acc_map = {1: (u1, t1), 2: (u2, t2), 3: (u3, t3)}
         ua, ta = acc_map[args.target_acc]
         if not ua or not ta:
             raise RuntimeError(f"Thiếu thông tin Kaggle Acc #{args.target_acc} trong .env")
-        print(f"=== [Acc #{args.target_acc}: {ua}] Pushing Stage 1 v2 (Soft-Masked BamiBERT & ViSoBERT ONNX INT8) ===")
+        print(f"=== [Acc #{args.target_acc}: {ua}] Uploading v2 bundle & pushing Stage 1 v2 (Soft-Masked BamiBERT & ViSoBERT ONNX INT8) ===")
+        upload_dataset(ua, ta)
+        time.sleep(20)
         push_kernel(
             ua, ta, KERNEL_S1_V2_SLUG, "ViTelex SLM Stage1 v2",
             ROOT / "kaggle/run_stage1_v2_kaggle.py",
         )
+        return
+    if args.stage1_v2_status:
+        ua, ta = acc_map[args.target_acc]
+        _run_kaggle(["kernels", "status", f"{ua}/{KERNEL_S1_V2_SLUG}"], ta)
+        return
+    if args.stage1_v2_pull:
+        ua, ta = acc_map[args.target_acc]
+        os1 = ROOT / "outputs/kaggle_stage1_v2"
+        os1.mkdir(parents=True, exist_ok=True)
+        _run_kaggle(["kernels", "output", f"{ua}/{KERNEL_S1_V2_SLUG}", "-p", str(os1)], ta)
         return
 
     if args.stage2_v2:
