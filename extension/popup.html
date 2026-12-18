@@ -115,6 +115,28 @@
     }
     select:focus { border-color: var(--ink); outline: none; }
 
+    .run-btn {
+      width: 100%;
+      margin-top: 13px;
+      padding: 8px 12px;
+      border: 1px solid var(--ink);
+      border-radius: 4px;
+      background: var(--ink);
+      color: var(--paper);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .run-btn:hover { opacity: 0.9; }
+    .run-btn:active { transform: scale(0.98); }
+    .run-msg {
+      margin-top: 6px;
+      min-height: 16px;
+      font-size: 11.5px;
+      color: var(--accent);
+    }
+
     .footer {
       margin-top: 14px;
       padding-top: 11px;
@@ -185,20 +207,26 @@
     </div>
   </div>
 
+  <button type="button" class="run-btn" id="btn-run-now">Hiệu đính ô đang gõ</button>
+  <div class="run-msg" id="run-msg"></div>
+
   <footer class="footer">
     <div class="key-row">
-      <span><kbd>Alt</kbd>+<kbd>Q</kbd></span>
+      <span id="key-default"><kbd>Alt</kbd>+<kbd>Q</kbd></span>
       <span>Sửa theo chế độ đang chọn</span>
     </div>
     <div class="key-row">
-      <span><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd></span>
+      <span id="key-formal"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd></span>
       <span>Chuẩn hóa ngay sang Formal</span>
     </div>
     <div class="key-row">
       <span>Chuột phải ô nhập</span>
       <span>ViTelex: Hiệu đính ô đang gõ</span>
     </div>
-    <a class="studio-link" href="http://127.0.0.1:8787" target="_blank">Mở Web Studio cục bộ</a>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:7px;">
+      <a class="studio-link" style="margin-top:0;" href="http://127.0.0.1:8787" target="_blank">Mở Web Studio</a>
+      <a class="studio-link" style="margin-top:0;color:var(--ink-muted);font-weight:500;" href="#" id="link-shortcuts">Đổi phím tắt</a>
+    </div>
   </footer>
 
   <script src="popup.js"></script>

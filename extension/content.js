@@ -1,8 +1,59 @@
-// ViTelex-SLM Chrome Extension Content Script
-// Triggered via Chrome Commands (Alt+Q / Alt+Shift+Q), right-click context menu, or capture-phase hotkeys.
+// ViTelex-SLM Chrome Extension Content Script (v2.0.2)
 (() => {
-  if (window.__VITELEX_LOADED__) return;
-  window.__VITELEX_LOADED__ = true;
+  const MARK = "__VITELEX_V202__";
+  if (window[MARK]) return;
+  window[MARK] = true;
+
+  let lastEditableEl = null;
+
+  function isEditableEl(el) {
+    if (!el || el === document.body || el === document.documentElement) return null;
+    if (el.tagName === "TEXTAREA" && !el.readOnly && !el.disabled) return { el, kind: "input" };
+    if (
+      el.tagName === "INPUT" &&
+      !el.readOnly &&
+      !el.disabled &&
+      ["text", "search", "email", "url", ""].includes((el.type || "").toLowerCase())
+    ) {
+      return { el, kind: "input" };
+    }
+    if (el.isContentEditable) return { el, kind: "ce" };
+    const ceAncestor = el.closest ? el.closest('[contenteditable="true"], [contenteditable=""], [role="textbox"]') : null;
+    if (ceAncestor && ceAncestor.isContentEditable) return { el: ceAncestor, kind: "ce" };
+    return null;
+  }
+
+  function rememberEditable(ev) {
+    const path = ev.composedPath ? ev.composedPath() : [ev.target];
+    for (const node of path) {
+      if (node && node.nodeType === 1) {
+        const hit = isEditableEl(node);
+        if (hit) {
+          lastEditableEl = hit.el;
+          return;
+        }
+      }
+    }
+  }
+
+  document.addEventListener("focusin", rememberEditable, true);
+  document.addEventListener("mousedown", rememberEditable, true);
+
+  function getActiveEditable() {
+    let el = document.activeElement;
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+      el = el.shadowRoot.activeElement;
+    }
+    const active = isEditableEl(el);
+    if (active) {
+      lastEditableEl = active.el;
+      return active;
+    }
+    if (lastEditableEl && document.contains(lastEditableEl)) {
+      return isEditableEl(lastEditableEl);
+    }
+    return null;
+  }
 
   function showToast(msg, isError = false) {
     let el = document.getElementById("vitelex-toast");
@@ -32,22 +83,16 @@
     el.textContent = msg;
     el.style.opacity = "1";
     clearTimeout(el._timer);
-    el._timer = setTimeout(() => { el.style.opacity = "0"; }, 2400);
+    el._timer = setTimeout(() => { el.style.opacity = "0"; }, 2600);
   }
 
-  function getActiveEditable() {
-    let el = document.activeElement;
-    // Pierce open Shadow DOM hosts (e.g. modern web components)
-    while (el && el.shadowRoot && el.shadowRoot.activeElement) {
-      el = el.shadowRoot.activeElement;
-    }
-    if (!el || el === document.body) return null;
-    if (el.tagName === "TEXTAREA") return { el, kind: "input" };
-    if (el.tagName === "INPUT" && ["text", "search", "email", "url", ""].includes((el.type || "").toLowerCase())) {
-      return { el, kind: "input" };
-    }
-    if (el.isContentEditable) return { el, kind: "ce" };
-    return null;
+  function setNativeInputValue(el, value) {
+    const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+    if (setter) setter.call(el, value);
+    else el.value = value;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   let busy = false;
@@ -58,12 +103,15 @@
       if (!silentIfUnfocused && window === window.top) {
         showToast("ViTelex: hãy bấm con trỏ vào ô nhập văn bản trước.", true);
       }
-      return;
+      return false;
     }
-    if (busy) return;
+    if (busy) return true;
 
     const rawText = target.kind === "input" ? target.el.value : (target.el.innerText || "");
-    if (!rawText.trim()) return;
+    if (!rawText.trim()) {
+      showToast("ViTelex: ô nhập đang trống.", true);
+      return true;
+    }
 
     busy = true;
     const prefs = await new Promise((resolve) =>
@@ -73,6 +121,9 @@
       )
     );
     const mode = overrideMode || prefs.mode;
+    if (prefs.stage2_model && prefs.stage2_model !== "off") {
+      showToast("ViTelex: đang hiệu đính 2 tầng...");
+    }
 
     try {
       const reply = await new Promise((resolve) =>
@@ -88,23 +139,27 @@
       const data = reply.data;
 
       if (data.normalized && data.normalized !== rawText) {
+        target.el.focus();
         if (target.kind === "input") {
-          target.el.focus();
           target.el.select();
-          if (!document.execCommand("insertText", false, data.normalized)) {
-            target.el.value = data.normalized;
-            target.el.dispatchEvent(new Event("input", { bubbles: true }));
+          const inserted = document.execCommand("insertText", false, data.normalized);
+          if (!inserted || target.el.value !== data.normalized) {
+            setNativeInputValue(target.el, data.normalized);
           }
         } else {
-          target.el.focus();
-          document.execCommand("selectAll", false, null);
-          if (!document.execCommand("insertText", false, data.normalized)) {
+          const sel = window.getSelection();
+          const range = document.createRange();
+          range.selectNodeContents(target.el);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          const inserted = document.execCommand("insertText", false, data.normalized);
+          if (!inserted) {
             target.el.innerText = data.normalized;
-            target.el.dispatchEvent(new InputEvent("input", { bubbles: true }));
+            target.el.dispatchEvent(new InputEvent("input", { bubbles: true, data: data.normalized }));
           }
         }
         const pathTag = data.used_slow_path ? "Tầng 2" : `${(data.edits || []).length} từ`;
-        showToast(`ViTelex (${mode}): ${pathTag} · ${data.latency_ms.toFixed(1)} ms`);
+        showToast(`ViTelex (${mode}): sửa ${pathTag} · ${data.latency_ms.toFixed(1)} ms`);
       } else {
         showToast(`ViTelex (${mode}): câu đã chuẩn · ${data.latency_ms.toFixed(1)} ms`);
       }
@@ -113,16 +168,19 @@
     } finally {
       busy = false;
     }
+    return true;
   }
 
-  // Triggered by background service worker (Chrome Commands Alt+Q / Alt+Shift+Q & right-click menu)
-  chrome.runtime.onMessage.addListener((msg) => {
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type === "VITELEX_RUN") {
+      sendResponse({ ok: true });
       restoreActiveField(msg.overrideMode ?? null, window !== window.top);
+      return false;
     }
+    return false;
   });
 
-  // Capture-phase fallback so web apps calling stopPropagation() cannot swallow hotkeys
+  // Capture-phase hotkeys directly inside the page (works even if Chrome didn't bind commands on reload)
   window.addEventListener(
     "keydown",
     (e) => {

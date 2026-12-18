@@ -4,6 +4,25 @@ const modelEl = document.getElementById("model");
 const stage2El = document.getElementById("stage2");
 const dotEl = document.getElementById("status-dot");
 const textEl = document.getElementById("status-text");
+const btnRunNow = document.getElementById("btn-run-now");
+const runMsg = document.getElementById("run-msg");
+const linkShortcuts = document.getElementById("link-shortcuts");
+
+btnRunNow.addEventListener("click", () => {
+  runMsg.textContent = "";
+  chrome.runtime.sendMessage({ type: "VITELEX_TRIGGER_ACTIVE", overrideMode: null }, (res) => {
+    if (res && res.ok) {
+      window.close();
+    } else {
+      runMsg.textContent = (res && res.error) || "Hãy F5 trang web và bấm vào ô nhập trước.";
+    }
+  });
+});
+
+linkShortcuts.addEventListener("click", (e) => {
+  e.preventDefault();
+  chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
+});
 
 function setModeUI(mode) {
   btnCasual.setAttribute("aria-pressed", String(mode === "casual"));

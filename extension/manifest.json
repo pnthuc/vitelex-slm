@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ViTelex-SLM — Real-Time Vietnamese Restorer",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Khôi phục dấu, sửa 14 nhóm lỗi Telex/QWERTY và chuẩn hóa tiếng Việt 2 tầng cục bộ.",
   "permissions": ["storage", "contextMenus", "activeTab", "scripting"],
   "host_permissions": ["http://127.0.0.1:8787/*", "http://localhost:8787/*"],
