@@ -64,12 +64,14 @@ def main() -> None:
     parser.add_argument("--t5-full-lora", action="store_true", help="Include T5 FFN layers (wi, wo) in LoRA target_modules.")
     parser.add_argument("--group-by-length", action="store_true", help="Group similar-length samples to cut padding overhead.")
     parser.add_argument("--fp16-base", action="store_true", help="Load frozen causal base weights in FP16 with FP32 LoRA params (saves ~6GB VRAM for 1.7B+ on T4).")
+    parser.add_argument("--init-lora-dir", type=Path, default=None, help="Initialize trainable LoRA adapter from a previous epoch checkpoint.")
+    parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--pld-eval-limit", type=int, default=80)
     args = parser.parse_args()
 
     import torch
     from datasets import Dataset
-    from peft import LoraConfig, TaskType, get_peft_model
+    from peft import LoraConfig, PeftModel, TaskType, get_peft_model
     from transformers import (
         AutoModelForCausalLM,
         AutoModelForSeq2SeqLM,
@@ -99,10 +101,14 @@ def main() -> None:
             t_mods = ["q", "v", "k", "o", "wi", "wo"] if args.t5_full_lora else ["q", "v", "k", "o"]
         else:
             t_mods = ["q_proj", "v_proj", "k_proj", "out_proj"]
-        model = get_peft_model(
-            model,
-            LoraConfig(task_type=TaskType.SEQ_2_SEQ_LM, r=args.lora_r, lora_alpha=args.lora_r * 2, lora_dropout=0.05, target_modules=t_mods),
-        )
+        if args.init_lora_dir is not None:
+            model = PeftModel.from_pretrained(model, str(args.init_lora_dir), is_trainable=True)
+            print(f"[Resume LoRA] Initialized trainable adapter from {args.init_lora_dir}", flush=True)
+        else:
+            model = get_peft_model(
+                model,
+                LoraConfig(task_type=TaskType.SEQ_2_SEQ_LM, r=args.lora_r, lora_alpha=args.lora_r * 2, lora_dropout=0.05, target_modules=t_mods),
+            )
         model.print_trainable_parameters()
 
         def _prep_s2s(batch):
@@ -134,6 +140,7 @@ def main() -> None:
                 save_total_limit=1,
                 load_best_model_at_end=True,
                 logging_steps=50,
+                seed=args.seed,
                 report_to="none",
             ),
             train_dataset=tr_ds,
@@ -148,16 +155,20 @@ def main() -> None:
         base_dtype = torch.float16 if (use_fp16 and args.fp16_base) else dtype
         model = AutoModelForCausalLM.from_pretrained(args.model_id, torch_dtype=base_dtype, trust_remote_code=True)
         model.config.use_cache = False
-        model = get_peft_model(
-            model,
-            LoraConfig(
-                task_type=TaskType.CAUSAL_LM,
-                r=args.lora_r,
-                lora_alpha=args.lora_r * 2,
-                lora_dropout=0.05,
-                target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
-            ),
-        )
+        if args.init_lora_dir is not None:
+            model = PeftModel.from_pretrained(model, str(args.init_lora_dir), is_trainable=True)
+            print(f"[Resume LoRA] Initialized trainable adapter from {args.init_lora_dir}", flush=True)
+        else:
+            model = get_peft_model(
+                model,
+                LoraConfig(
+                    task_type=TaskType.CAUSAL_LM,
+                    r=args.lora_r,
+                    lora_alpha=args.lora_r * 2,
+                    lora_dropout=0.05,
+                    target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+                ),
+            )
         if use_fp16 and args.fp16_base:
             # Keep trainable LoRA weights in FP32 so PyTorch AMP GradScaler unscales cleanly on T4
             for p in model.parameters():
@@ -196,6 +207,7 @@ def main() -> None:
                 save_total_limit=1,
                 load_best_model_at_end=True,
                 logging_steps=50,
+                seed=args.seed,
                 report_to="none",
             ),
             train_dataset=tr_ds,

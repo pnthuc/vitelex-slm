@@ -343,6 +343,14 @@ class TestDemoServerAPI(unittest.TestCase):
         h_json = h.json()
         self.assertEqual(h_json["status"], "ok")
         self.assertIsInstance(h_json["stage2_models"], list)
+        self.assertGreaterEqual(len(h_json.get("stress14_categories", [])), 6)
+
+        rnd = client.get("/api/random-test?category=all")
+        self.assertEqual(rnd.status_code, 200)
+        rnd_j = rnd.json()
+        self.assertIn("input", rnd_j)
+        self.assertIn("target", rnd_j)
+        self.assertIn("category", rnd_j)
 
         r = client.post("/api/normalize", json={"text": "ko dc nha", "mode": "formal", "model": "stage1_stat"})
         self.assertEqual(r.status_code, 200)

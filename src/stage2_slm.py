@@ -152,10 +152,15 @@ class Stage2SLM:
         torch = self.torch
         t0 = time.perf_counter()
 
+        src_text = text
+        if self.arch == "seq2seq":
+            # Prevent legacy SentencePiece Unigram (ViT5) from dropping typographic quotes/ellipses as <unk>
+            src_text = src_text.translate(str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'", "…": "..."}))
+
         prompt = (
-            format_stage2_prompt(text, mode=mode, arch=self.arch)
+            format_stage2_prompt(src_text, mode=mode, arch=self.arch)
             if self.use_control_token
-            else normalize_nfc(text.strip())
+            else normalize_nfc(src_text.strip())
         )
         enc = self.tokenizer(prompt, return_tensors="pt", truncation=True, max_length=256).to(self.device)
 

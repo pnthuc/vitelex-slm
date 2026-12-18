@@ -107,7 +107,6 @@ def main() -> None:
                         sys.executable, "scripts/benchmark_cascade.py",
                         "--data", bench,
                         "--mode", "formal",
-                        "--skip-stage1-ablations",
                         "--stage1-ckpt", ckpt,
                     ],
                     log_file=report,

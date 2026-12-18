@@ -32,12 +32,18 @@ from src.teacher_client import load_dotenv_file
 
 DATASET_SLUG = "vitelex-slm-bundle"
 CASCADE_BUNDLE_SLUG = "vitelex-slm-cascade-bundle"
+CASCADE_V2_BUNDLE_SLUG = "vitelex-slm-cascade-v2-bundle"
+QWEN17B_EP1_DATASET_SLUG = "vitelex-slm-qwen17b-ep1"
+QWEN17B_EP2_EVAL_DATASET_SLUG = "vitelex-slm-qwen17b-ep2-eval"
 KERNEL_S1_SLUG = "vitelex-slm-stage-1-fastpath"
 KERNEL_S2_SLUG = "vitelex-slm-stage-2-slowpath"
 KERNEL_CASCADE_SLUG = "vitelex-slm-full-cascade-eval"
+KERNEL_CASCADE_V2_SLUG = "vitelex-slm-full-cascade-eval-v2"
+KERNEL_QWEN17B_EP2_VSEC_SLUG = "vitelex-slm-qwen17b-ep2-vsec"
 KERNEL_S2_QWEN_V2_SLUG = "vitelex-slm-stage2-qwen3-v2"
 KERNEL_S2_VIT5_V2_SLUG = "vitelex-slm-stage2-vit5-v2"
 KERNEL_S2_QWEN17B_V2_SLUG = "vitelex-slm-stage2-qwen17b-v2"
+KERNEL_S2_QWEN17B_EP2_SLUG = "vitelex-slm-stage2-qwen17b-v2-ep2"
 KERNEL_S1_V2_SLUG = "vitelex-slm-stage1-v2"
 
 
@@ -118,6 +124,94 @@ def upload_cascade_bundle(username: str, token: str) -> None:
                 raise RuntimeError(f"Upload cascade bundle thất bại cho {username}")
 
 
+def _copy_adapter_only(src_dir: Path, dst_dir: Path) -> None:
+    """Copy inference/resume LoRA adapter + tokenizer files only (exclude optimizer.pt/rng_state)."""
+    skip = {"optimizer.pt", "scheduler.pt", "rng_state.pth", "trainer_state.json", "training_args.bin"}
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    for f in src_dir.iterdir():
+        if f.is_file() and f.name not in skip:
+            shutil.copy2(f, dst_dir / f.name)
+
+
+def upload_qwen17b_ep1_dataset(username: str, token: str) -> None:
+    """Upload rescued Qwen3-1.7B Ep1 LoRA adapter (~78 MB, no optimizer.pt) to Kaggle Dataset."""
+    ep1_src = ROOT / "outputs/kaggle_stage2_v2_qwen17b/ckpt_qwen3_17b_lora_v2/_trainer_tmp/checkpoint-2214"
+    if not (ep1_src / "adapter_model.safetensors").exists():
+        raise FileNotFoundError(f"Thiếu checkpoint Epoch 1 tại {ep1_src}")
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = Path(tmp) / "ep1"
+        stage.mkdir()
+        _copy_adapter_only(ep1_src, stage / "ckpt_qwen3_17b_ep1")
+        meta = {
+            "title": "ViTelex SLM Qwen3 17B Ep1 Adapter",
+            "id": f"{username}/{QWEN17B_EP1_DATASET_SLUG}",
+            "licenses": [{"name": "CC0-1.0"}],
+        }
+        (stage / "dataset-metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        p = _run_kaggle(["datasets", "version", "-p", str(stage), "-m", "Update Qwen3-1.7B Ep1 adapter", "--dir-mode", "zip"], token)
+        out_txt = (p.stdout + p.stderr).lower()
+        if p.returncode != 0 or "error" in out_txt or "not found" in out_txt or "404" in out_txt:
+            p2 = _run_kaggle(["datasets", "create", "-p", str(stage), "--dir-mode", "zip"], token)
+            out2 = (p2.stdout + p2.stderr).lower()
+            if p2.returncode != 0 or "error" in out2:
+                raise RuntimeError(f"Upload Qwen3-1.7B Ep1 adapter thất bại cho {username}")
+
+
+def upload_cascade_v2_bundle(username: str, token: str) -> None:
+    """Package v2 code, benchmarks, and all 3 Stage 2 v2 adapters (ViT5 v2, Qwen3-0.6B v2, Qwen3-1.7B Ep1)."""
+    ep1_src = ROOT / "outputs/kaggle_stage2_v2_qwen17b/ckpt_qwen3_17b_lora_v2/_trainer_tmp/checkpoint-2214"
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = Path(tmp) / "bundle_v2"
+        stage.mkdir()
+        for rel in ("src", "scripts", "data/benchmarks"):
+            shutil.copytree(ROOT / rel, stage / rel, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".env*"))
+        (stage / "data/final").mkdir(parents=True, exist_ok=True)
+        for dev_fn in ("dev_stage1.jsonl", "dev_stage2.jsonl"):
+            shutil.copy2(ROOT / "data/final" / dev_fn, stage / "data/final" / dev_fn)
+        _copy_adapter_only(ROOT / "outputs/kaggle_stage2_v2_vit5/ckpt_vit5_lora_v2", stage / "adapters/ckpt_vit5_lora_v2")
+        _copy_adapter_only(ROOT / "outputs/kaggle_stage2_v2_qwen/ckpt_qwen3_06b_lora_v2", stage / "adapters/ckpt_qwen3_06b_lora_v2")
+        _copy_adapter_only(ep1_src, stage / "adapters/ckpt_qwen3_17b_ep1")
+        meta = {
+            "title": "ViTelex SLM Cascade v2 Eval Bundle",
+            "id": f"{username}/{CASCADE_V2_BUNDLE_SLUG}",
+            "licenses": [{"name": "CC0-1.0"}],
+        }
+        (stage / "dataset-metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        p = _run_kaggle(["datasets", "version", "-p", str(stage), "-m", "Update Cascade v2 eval bundle", "--dir-mode", "zip"], token)
+        out_txt = (p.stdout + p.stderr).lower()
+        if p.returncode != 0 or "error" in out_txt or "not found" in out_txt or "404" in out_txt:
+            p2 = _run_kaggle(["datasets", "create", "-p", str(stage), "--dir-mode", "zip"], token)
+            out2 = (p2.stdout + p2.stderr).lower()
+            if p2.returncode != 0 or "error" in out2:
+                raise RuntimeError(f"Upload Cascade v2 bundle thất bại cho {username}")
+
+
+def upload_qwen17b_ep2_eval_bundle(username: str, token: str) -> None:
+    """Package code, benchmarks, and finished Qwen3-1.7B Ep2 adapter (~68 MB) for VSEC+Cascade eval."""
+    ep2_src = ROOT / "outputs/kaggle_stage2_v2_qwen17b_ep2/ckpt_qwen3_17b_lora_v2"
+    if not (ep2_src / "adapter_model.safetensors").exists():
+        raise FileNotFoundError(f"Thiếu checkpoint Epoch 2 tại {ep2_src}")
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = Path(tmp) / "ep2_eval"
+        stage.mkdir()
+        for rel in ("src", "scripts", "data/benchmarks"):
+            shutil.copytree(ROOT / rel, stage / rel, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".env*"))
+        _copy_adapter_only(ep2_src, stage / "adapters/ckpt_qwen3_17b_lora_v2")
+        meta = {
+            "title": "ViTelex SLM Qwen3 17B Ep2 Eval",
+            "id": f"{username}/{QWEN17B_EP2_EVAL_DATASET_SLUG}",
+            "licenses": [{"name": "CC0-1.0"}],
+        }
+        (stage / "dataset-metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        p = _run_kaggle(["datasets", "version", "-p", str(stage), "-m", "Update Qwen3-1.7B Ep2 eval bundle", "--dir-mode", "zip"], token)
+        out_txt = (p.stdout + p.stderr).lower()
+        if p.returncode != 0 or "error" in out_txt or "not found" in out_txt or "404" in out_txt:
+            p2 = _run_kaggle(["datasets", "create", "-p", str(stage), "--dir-mode", "zip"], token)
+            out2 = (p2.stdout + p2.stderr).lower()
+            if p2.returncode != 0 or "error" in out2:
+                raise RuntimeError(f"Upload Qwen3-1.7B Ep2 eval bundle thất bại cho {username}")
+
+
 def push_kernel(
     username: str,
     token: str,
@@ -185,6 +279,15 @@ def main() -> None:
     parser.add_argument("--stage2-v2-status", action="store_true", help="Check live status of all Stage 2 v2 Kaggle GPU jobs.")
     parser.add_argument("--stage2-v2-pull", action="store_true", help="Pull finished Stage 2 v2 adapters & Stress14/Blind benchmark reports.")
     parser.add_argument("--qwen17b-v2", action="store_true", help="Upload v2 bundle to Acc #3 and launch Qwen3-1.7B LoRA v2 (Option B).")
+    parser.add_argument("--qwen17b-ep2", action="store_true", help="Resume Qwen3-1.7B LoRA v2 Epoch 2 from rescued Ep1 adapter on Acc #3.")
+    parser.add_argument("--qwen17b-ep2-status", action="store_true", help="Check status of Qwen3-1.7B Ep2 job on Acc #3.")
+    parser.add_argument("--qwen17b-ep2-pull", action="store_true", help="Pull finished Qwen3-1.7B Ep2 checkpoint & report from Acc #3.")
+    parser.add_argument("--cascade-v2-eval", action="store_true", help="Upload v2 adapters & launch Full Cascade Eval v2 on Acc #2.")
+    parser.add_argument("--cascade-v2-status", action="store_true", help="Check status of Full Cascade Eval v2 on Acc #2.")
+    parser.add_argument("--cascade-v2-pull", action="store_true", help="Pull final_paper_tables_v2.md from Acc #2.")
+    parser.add_argument("--qwen17b-ep2-vsec", action="store_true", help="Upload Qwen3-1.7B Ep2 adapter & run VSEC (9,341) + Cascade eval on Acc #2.")
+    parser.add_argument("--qwen17b-ep2-vsec-status", action="store_true", help="Check status of Qwen3-1.7B Ep2 VSEC eval on Acc #2.")
+    parser.add_argument("--qwen17b-ep2-vsec-pull", action="store_true", help="Pull qwen17b_ep2_vsec_cascade.md from Acc #2.")
     parser.add_argument("--stage1-v2", action="store_true", help="Upload bundle (if needed) & launch Stage 1 v2 (Soft-Masked BamiBERT & ViSoBERT ONNX INT8) on --target-acc.")
     parser.add_argument("--stage1-v2-status", action="store_true", help="Check live status of Stage 1 v2 job on --target-acc.")
     parser.add_argument("--stage1-v2-pull", action="store_true", help="Pull finished Stage 1 v2 ONNX checkpoints from --target-acc.")
@@ -192,6 +295,75 @@ def main() -> None:
     args = parser.parse_args()
 
     acc_map = {1: (u1, t1), 2: (u2, t2), 3: (u3, t3), 4: (u4, t4)}
+    if args.qwen17b_ep2:
+        if not u3 or not t3:
+            raise RuntimeError("Thiếu KAGGLE_USERNAME_3 / KAGGLE_API_TOKEN_3 trong .env")
+        print(f"=== [Acc #3: {u3}] Updating bundle + uploading Ep1 adapter & launching Qwen3-1.7B LoRA v2 Epoch 2 ===")
+        upload_dataset(u3, t3)
+        upload_qwen17b_ep1_dataset(u3, t3)
+        time.sleep(20)
+        push_kernel(
+            u3,
+            t3,
+            KERNEL_S2_QWEN17B_EP2_SLUG,
+            "ViTelex SLM Stage2 Qwen17B v2 Ep2",
+            ROOT / "kaggle/run_stage2_qwen17b_v2_ep2_kaggle.py",
+            dataset_sources=[f"{u3}/{DATASET_SLUG}", f"{u3}/{QWEN17B_EP1_DATASET_SLUG}"],
+        )
+        return
+    if args.qwen17b_ep2_status:
+        _run_kaggle(["kernels", "status", f"{u3}/{KERNEL_S2_QWEN17B_EP2_SLUG}"], t3)
+        return
+    if args.qwen17b_ep2_pull:
+        o17 = ROOT / "outputs/kaggle_stage2_v2_qwen17b_ep2"
+        o17.mkdir(parents=True, exist_ok=True)
+        _run_kaggle(["kernels", "output", f"{u3}/{KERNEL_S2_QWEN17B_EP2_SLUG}", "-p", str(o17)], t3)
+        return
+    if args.cascade_v2_eval:
+        print(f"=== [Acc #2: {u2}] Uploading Cascade v2 bundle & launching Full Two-Stage Cascade Eval v2 ===")
+        upload_cascade_v2_bundle(u2, t2)
+        time.sleep(20)
+        push_kernel(
+            u2,
+            t2,
+            KERNEL_CASCADE_V2_SLUG,
+            "ViTelex SLM Full Cascade Eval v2",
+            ROOT / "kaggle/run_cascade_eval_v2_kaggle.py",
+            dataset_sources=[f"{u2}/{CASCADE_V2_BUNDLE_SLUG}"],
+            kernel_sources=[f"{u2}/{KERNEL_S1_V2_SLUG}"],
+        )
+        return
+    if args.cascade_v2_status:
+        _run_kaggle(["kernels", "status", f"{u2}/{KERNEL_CASCADE_V2_SLUG}"], t2)
+        return
+    if args.cascade_v2_pull:
+        oc2 = ROOT / "outputs/kaggle_cascade_v2"
+        oc2.mkdir(parents=True, exist_ok=True)
+        _run_kaggle(["kernels", "output", f"{u2}/{KERNEL_CASCADE_V2_SLUG}", "-p", str(oc2)], t2)
+        return
+    if args.qwen17b_ep2_vsec:
+        print(f"=== [Acc #2: {u2}] Uploading Qwen3-1.7B Ep2 adapter & launching VSEC (9,341) + Cascade Eval ===")
+        upload_qwen17b_ep2_eval_bundle(u2, t2)
+        time.sleep(20)
+        push_kernel(
+            u2,
+            t2,
+            KERNEL_QWEN17B_EP2_VSEC_SLUG,
+            "ViTelex SLM Qwen17B Ep2 VSEC",
+            ROOT / "kaggle/run_qwen17b_ep2_vsec_kaggle.py",
+            dataset_sources=[f"{u2}/{QWEN17B_EP2_EVAL_DATASET_SLUG}"],
+            kernel_sources=[f"{u2}/{KERNEL_S1_V2_SLUG}"],
+        )
+        return
+    if args.qwen17b_ep2_vsec_status:
+        _run_kaggle(["kernels", "status", f"{u2}/{KERNEL_QWEN17B_EP2_VSEC_SLUG}"], t2)
+        return
+    if args.qwen17b_ep2_vsec_pull:
+        ov2 = ROOT / "outputs/kaggle_qwen17b_ep2_vsec"
+        ov2.mkdir(parents=True, exist_ok=True)
+        _run_kaggle(["kernels", "output", f"{u2}/{KERNEL_QWEN17B_EP2_VSEC_SLUG}", "-p", str(ov2)], t2)
+        return
+
     if args.qwen17b_v2:
         if not u3 or not t3:
             raise RuntimeError("Thiếu KAGGLE_USERNAME_3 / KAGGLE_API_TOKEN_3 trong .env")

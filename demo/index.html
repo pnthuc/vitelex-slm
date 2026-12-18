@@ -103,6 +103,60 @@
       padding: 7px 10px;
       min-width: 225px;
     }
+    .force-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .force-toggle input:disabled { cursor: not-allowed; }
+    .random-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 16px 0 10px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .random-bar select {
+      font-family: var(--sans);
+      font-size: 13px;
+      color: var(--ink);
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 5px 9px;
+      min-width: 250px;
+    }
+    .ref-strip {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--accent);
+      border-radius: 6px;
+      font-size: 13.5px;
+    }
+    .ref-strip.visible { display: block; }
+    .ref-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .badge-ok { background: #DCFCE7; color: #166534; }
+    .badge-diff { background: var(--warn-bg); color: var(--warn-ink); }
 
     .presets {
       display: flex;
@@ -314,8 +368,21 @@
         <select id="stage2-select" class="model-pick" aria-label="Chọn mô hình Stage 2 Slow Path (100% Offline)">
           <option value="off">Slow Path: Tắt (chỉ Tầng 1)</option>
         </select>
+        <label class="force-toggle" title="Bỏ qua ngưỡng định tuyến để chạy thẳng Tầng 2">
+          <input type="checkbox" id="chk-force-s2" disabled />
+          <span>Chạy thẳng Tầng 2</span>
+        </label>
       </div>
     </header>
+
+    <section class="random-bar" aria-label="Sinh câu kiểm thử ngẫu nhiên 14 loại lỗi">
+      <span style="font-size:13px;font-weight:600;">Test ngẫu nhiên 14 loại lỗi:</span>
+      <select id="cat-select" aria-label="Chọn nhóm lỗi">
+        <option value="all">Tất cả 14 loại lỗi (ngẫu nhiên)</option>
+      </select>
+      <button type="button" class="btn btn-primary" id="btn-random">Sinh câu ngẫu nhiên</button>
+      <span id="random-hint" style="font-size:12.5px;color:var(--muted);">Nguồn: 700 câu độc lập Stress14 (0% rò rỉ train)</span>
+    </section>
 
     <section class="presets" aria-label="Câu thử nhanh">
       <span>Thử nhanh:</span>
@@ -360,6 +427,14 @@
       </div>
     </section>
 
+    <section class="ref-strip" id="ref-strip" aria-live="polite">
+      <div class="ref-meta">
+        <span id="ref-cat-label">Nhóm lỗi</span>
+        <span class="badge" id="ref-match-badge">Đang so sánh...</span>
+      </div>
+      <div><strong>Đáp án chuẩn:</strong> <span id="ref-target-text"></span></div>
+    </section>
+
     <section class="inspect">
       <div class="inspect-head">
         <span>Chi tiết chỉnh sửa theo từng token</span>
@@ -374,6 +449,13 @@
     const outputEl = document.getElementById("output-view");
     const modelSel = document.getElementById("model-select");
     const stage2Sel = document.getElementById("stage2-select");
+    const chkForceS2 = document.getElementById("chk-force-s2");
+    const catSel = document.getElementById("cat-select");
+    const btnRandom = document.getElementById("btn-random");
+    const refStrip = document.getElementById("ref-strip");
+    const refCatLabel = document.getElementById("ref-cat-label");
+    const refMatchBadge = document.getElementById("ref-match-badge");
+    const refTargetText = document.getElementById("ref-target-text");
     const btnCasual = document.getElementById("btn-casual");
     const btnFormal = document.getElementById("btn-formal");
     const charCount = document.getElementById("char-count");
@@ -386,8 +468,30 @@
 
     let mode = "casual";
     let lastNormalized = "";
+    let currentRef = null;
     let debounceId = null;
     let reqSeq = 0;
+
+    function clearRef() {
+      currentRef = null;
+      refStrip.classList.remove("visible");
+    }
+
+    function updateRefMatch(normalized) {
+      if (!currentRef) return;
+      refStrip.classList.add("visible");
+      refCatLabel.textContent = `Nhóm lỗi: ${currentRef.category_label} · Chế độ: ${currentRef.mode}`;
+      refTargetText.textContent = currentRef.target;
+      const exact = (normalized || "").trim().toLowerCase() === (currentRef.target || "").trim().toLowerCase();
+      refMatchBadge.className = exact ? "badge badge-ok" : "badge badge-diff";
+      refMatchBadge.textContent = exact ? "Khớp đáp án 100%" : "Khác đáp án chuẩn";
+    }
+
+    function syncForceToggle() {
+      const hasS2 = stage2Sel.value !== "off";
+      chkForceS2.disabled = !hasS2;
+      if (!hasS2) chkForceS2.checked = false;
+    }
 
     function setMode(next) {
       mode = next;
@@ -401,10 +505,27 @@
     btnCasual.addEventListener("click", () => setMode("casual"));
     btnFormal.addEventListener("click", () => setMode("formal"));
     modelSel.addEventListener("change", () => runNormalize());
-    stage2Sel.addEventListener("change", () => runNormalize());
+    stage2Sel.addEventListener("change", () => { syncForceToggle(); runNormalize(); });
+    chkForceS2.addEventListener("change", () => runNormalize());
+
+    btnRandom.addEventListener("click", async () => {
+      try {
+        const cat = encodeURIComponent(catSel.value || "all");
+        const r = await fetch(`/api/random-test?category=${cat}`);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const item = await r.json();
+        currentRef = item;
+        inputEl.value = item.input;
+        charCount.textContent = `${inputEl.value.length} ký tự`;
+        setMode(item.mode || "formal");
+      } catch (err) {
+        outputEl.textContent = `Không sinh được câu thử: ${err.message}`;
+      }
+    });
 
     document.getElementById("btn-run").addEventListener("click", () => runNormalize());
     document.getElementById("btn-clear").addEventListener("click", () => {
+      clearRef();
       inputEl.value = "";
       charCount.textContent = "0 ký tự";
       lastNormalized = "";
@@ -427,6 +548,7 @@
 
     document.querySelectorAll(".chip").forEach((btn) => {
       btn.addEventListener("click", () => {
+        clearRef();
         inputEl.value = btn.dataset.text;
         charCount.textContent = `${inputEl.value.length} ký tự`;
         setMode(btn.dataset.mode || "casual");
@@ -434,6 +556,7 @@
     });
 
     inputEl.addEventListener("input", () => {
+      clearRef();
       charCount.textContent = `${inputEl.value.length} ký tự`;
       clearTimeout(debounceId);
       debounceId = setTimeout(runNormalize, 180);
@@ -458,7 +581,27 @@
         return;
       }
       const edits = data.edits || [];
-      if (data.used_slow_path || edits.length === 0) {
+      if (data.used_slow_path) {
+        // Highlight tokens introduced or altered by Stage 2 relative to the raw input
+        const origCounts = new Map();
+        (data.original || "").split(/\s+/).forEach((w) => {
+          const k = w.toLowerCase();
+          origCounts.set(k, (origCounts.get(k) || 0) + 1);
+        });
+        const parts = lastNormalized.split(/(\s+)/);
+        outputEl.innerHTML = parts.map((p) => {
+          if (!p || /^\s+$/.test(p)) return escapeHtml(p);
+          const k = p.toLowerCase();
+          const rem = origCounts.get(k) || 0;
+          if (rem > 0) {
+            origCounts.set(k, rem - 1);
+            return escapeHtml(p);
+          }
+          return `<span class="tok-edit" title="Sửa bởi Tầng 2 (${escapeHtml(data.stage2_model)})">${escapeHtml(p)}</span>`;
+        }).join("");
+        return;
+      }
+      if (edits.length === 0) {
         outputEl.textContent = lastNormalized;
         return;
       }
@@ -533,6 +676,7 @@
             mode,
             model: modelSel.value,
             stage2_model: stage2Sel.value,
+            force_stage2: chkForceS2.checked,
           }),
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -541,6 +685,7 @@
 
         renderOutputWithHighlights(data);
         renderInspect(data);
+        updateRefMatch(data.normalized);
 
         latVal.textContent = `${data.latency_ms.toFixed(1)} ms`;
         confVal.textContent = `mean ${(data.mean_confidence * 100).toFixed(1)}% · min ${(data.min_confidence * 100).toFixed(1)}%`;
@@ -570,7 +715,19 @@
         stage2Sel.innerHTML = s2Opts.join("");
         if ((info.stage2_models || []).length === 0) {
           stage2Sel.disabled = true;
+        } else {
+          // Default to the first local Stage 2 v2 model in Cascade mode so hard 14-error cases escalate seamlessly
+          stage2Sel.value = info.stage2_models[0].id;
         }
+        syncForceToggle();
+
+        const catOpts = ['<option value="all">Tất cả 14 loại lỗi (ngẫu nhiên)</option>'].concat(
+          (info.stress14_categories || []).map(
+            (c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.label)} (${c.count})</option>`
+          )
+        );
+        catSel.innerHTML = catOpts.join("");
+
         inputEl.value = "hôm nay tui code Python fix bug xog đi an bún bò ko b ơi";
         charCount.textContent = `${inputEl.value.length} ký tự`;
         runNormalize();

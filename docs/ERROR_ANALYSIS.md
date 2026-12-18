@@ -57,3 +57,19 @@ Kiểm chứng trực tiếp trên `Soft-Masked BamiBERT (ONNX INT8)` cục bộ
 | `cais app nayf chayj muowtj vc, khong bi lag ti nao luon` | `cái app này chạy mượt vc, không bị lag tí nào luôn` | `cái app này chạy mượt vc, không bị lag tí nào luôn` |
 | `e gui a file report_final.pdf qua https://example.com nha, tks a nhiu` | `e gửi a file report_final.pdf qua https://example.com nha, tks a nhiu` | `em gửi anh file report_final.pdf qua https://example.com nha, cảm ơn anh nhiều` |
 | `chương trình học rất bổ ích, giảng viên giảng dạy nhiệt tình và dễ hiểu.` | *(giữ nguyên 100%, 0 chỉnh sửa)* | *(giữ nguyên 100%, 0 chỉnh sửa)* |
+
+---
+
+## 4. Phân tích v2 trên 14 nhóm lỗi (`Stress14`) & Bổ trợ kiến trúc (`ViT5` vs `Qwen3`)
+
+Đánh giá định tính 14 nhóm lỗi trên tập `Stress14` (`N = 700`) chỉ ra 3 phát hiện thực nghiệm nổi bật giải thích sự chênh lệch giữa kiến trúc Encoder-Decoder chuyên Việt (`ViT5-base v2`) và Causal SLM đa ngôn ngữ (`Qwen3-0.6B / 1.7B v2`):
+
+1. **Lỗi UniKey ăn nhầm tiếng Anh (`06_ime_english`) & Bảo toàn thuật ngữ:**
+   - *Ví dụ:* `Bạn rảnh thì giúp tôi prôfread phần methôd trong draft báo cáo` và `Bạn gửi link Figma... xem lại flơ của app để làm video demô`.
+   - `ViT5-base v2` (chỉ pretrain tiếng Việt) đạt `70,62%` F0.5 và dễ trượt ở từ tiếng Anh hiếm (`prôfread → push`), trong khi `Qwen3-0.6B v2` đạt **`95,95%`** và **`Qwen3-1.7B Ep2` đạt tuyệt đối `100,00%` (50/50 câu khớp chuẩn, `0,00%` Over-Correction)** nhờ vốn tiền huấn luyện đa ngôn ngữ rộng.
+2. **Lỗi ranh giới từ (`11_word_glue`, `12_word_split`) & Kẹt phím (`05_key_insertion`):**
+   - *Ví dụ:* `Căn cứ Hiếnpháp... Nghị quyết số 51/2001/QH10;`, `cho sinh v iên nói`, `thuộcc... tuyệệệệt đối`.
+   - Stage 1 1-to-1 (`BamiBERT v2`) bất lực trước các phép biến đổi khác số lượng token (`N→N±1`), nhưng khi đẩy sang Stage 2 v2 (`ViT5 v2`, `Qwen3-0.6B v2`, `Qwen3-1.7B v2`), cả 3 đều khôi phục chính xác `Hiến pháp`, `sinh viên`, `thuộc ... tuyệt đối` mà vẫn giữ nguyên vẹn mã văn bản pháp luật `51/2001/QH10;`.
+3. **2 lỗi biên vẫn còn khó (hướng mở v3):**
+   - *Câu viết hoa từng từ (Title Case) mất dấu toàn bộ (`07_missing_diacritics`):* `Nhat Ban Co Nhieu Cong TY Tap Doan Lon...` dễ kích hoạt cơ chế bảo vệ tên riêng trên cả Stage 1 lẫn `ViT5`, khiến độ chính xác nhóm `#07` thấp nhất trong 14 nhóm (`75,4%–75,6%`).
+   - *Ký tự ngoặc kép cong (`“...”`, `…`) trên `ViT5`:* Tokenizer SentencePiece Unigram của `VietAI/vit5-base` ánh xạ ngoặc cong về `<unk>`, đã được khắc phục hoàn toàn ở tầng suy luận `Stage2SLM` bằng bước chuẩn hóa dấu ngoặc cho nhánh `seq2seq`.

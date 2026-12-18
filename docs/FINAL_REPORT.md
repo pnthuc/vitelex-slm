@@ -1,10 +1,10 @@
-# ViTelex-SLM — Báo Cáo Tổng Hợp Thực Nghiệm (Phase 1: Research-First Clean Pipeline)
+# ViTelex-SLM v2 — Báo Cáo Tổng Hợp Thực Nghiệm (14-Error Coverage & Scaling)
 
-Tài liệu này tổng hợp toàn bộ số liệu thực nghiệm **thực chạy 100%, 0% rò rỉ dữ liệu, 0% bigram đánh giá viết tay**, sẵn sàng trích dẫn trực tiếp vào bài báo hội nghị (`VLSP`, `KSE`, `RIVF`, `SOICT`, `PACLIC`, `W-NUT`).
+Tài liệu này tổng hợp toàn bộ số liệu thực nghiệm **v1 & v2 thực chạy 100%, 0% rò rỉ dữ liệu, 0% bigram đánh giá viết tay**, sẵn sàng trích dẫn trực tiếp vào bài báo hội nghị (`VLSP`, `KSE`, `RIVF`, `SOICT`, `PACLIC`, `W-NUT`).
 
 ---
 
-## 1. Bộ dữ liệu huấn luyện 4 miền & Kiểm soát 0% rò rỉ (PP 5 + PP 6)
+## 1. Bộ dữ liệu huấn luyện 4 miền + Tăng cường 14 nhóm lỗi v2 (PP 5 + PP 6)
 
 Mọi câu huấn luyện đều đã qua bộ lọc 3 tầng (khớp chính xác, khớp không dấu, và trùng 4-gram $\ge 50\%$) loại trừ hoàn toàn các tập đánh giá mù (`ViLexNorm Dev` 1.050, `ViLexNorm Test` 1.045, `VSEC Test` 9.341 — tổng 11.436 câu benchmark).
 
@@ -15,86 +15,107 @@ Mọi câu huấn luyện đều đã qua bộ lọc 3 tầng (khớp chính xá
 | **2. Giáo dục / Đại học** | `UIT-VSFC` (`train` + `valid`) | 11.201 | Nhận xét sinh viên thực tế (giữ nguyên `test` ở ngoài) |
 | **3. Web / Báo chí chính thống** | `FineWeb-2 (vie_Latn)` | 24.929 | Đa chủ đề, giàu tên riêng & chính tả chuẩn (tối ưu cho `VSEC`) |
 | **4. Chat song ngữ Việt–Anh** | `Qwen-27B` (20 chủ đề, lọc ép dấu $\ge 30\%$) | 2.441 | Bảo vệ 100% từ tiếng Anh code-switching + nhiễu Telex/QWERTY |
-| **Tổng cộng** | **4 miền cân bằng (0% overlap eval)** | **51.053** | **Stage 1:** 51.051 train / 2.120 dev · **Stage 2:** 104.419 train / 4.351 dev |
+| **v1 Tổng cộng** | **4 miền cân bằng (0% overlap eval)** | **51.053** | **Stage 1:** 51.051 train / 2.120 dev · **Stage 2 v1:** 104.419 train / 4.351 dev |
+| **v2 Mở rộng 14 nhóm lỗi** | `scripts/build_stage2_v2_data.py` (+5 nhóm lỗi mới: kẹt phím `#05`, UniKey ăn tiếng Anh `#06`, nhầm vần/âm cuối `#10`, dính từ `#11`, tách từ `#12`, teencode lai `#13`) | +37.227 cặp | **Stage 2 v2:** **141.646 train / 5.893 dev** + tập chẩn đoán độc lập **`Stress14` (`N = 700`, 50 câu × 14 nhóm)** từ mục tiêu `dev_stage2` không trùng tập train |
 
 ---
 
-## 2. Bảng 1 — Main Results trên 2 tập Blind Test chính thức
+## 2. Bảng 1 — Main Results trên 2 tập Blind Test chính thức (v2)
 
 ### 2.1. Tập mù `ViLexNorm Test` (`N = 1.045`, `mode = formal`)
 
-| Nhóm | Hệ thống | Kích thước / Nền tảng | P | R | **F0.5** | **ERR** | Exact | Over-Corr ↓ | Slow % | Lat P50 / P95 (ms) |
+| Nhóm | Hệ thống | Nền tảng | P | R | **F0.5** | **ERR** | Exact | Over-Corr ↓ | Slow % | Lat P50 / P95 (ms) |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | *Trivial* | Leave-As-Is | — | 100,00% | 0,00% | 0,00% | 0,00% | 0,00% | 0,00% | 0% | 0,0 / 0,0 |
-| *Public SLM* | `bmd1905/vietnamese-correction-v2` | 400M BARTpho (GPU) | 10,18% | 12,84% | 10,62% | -42,09% | 0,38% | 12,99% | 100% | 261,4 / 619,8 |
-| *Public SLM* | `nrl-ai/vn-spell-correction-small` | 140M BARTpho (GPU) | 22,19% | 22,64% | 22,27% | -12,31% | 9,19% | 7,98% | 100% | 127,6 / 323,9 |
+| *Public SLM* | `bmd1905/vietnamese-correction-v2` | 400M BARTpho (T4) | 10,18% | 12,84% | 10,62% | -42,09% | 0,38% | 12,99% | 100% | 261,4 / 619,8 |
+| *Public SLM* | `nrl-ai/vn-spell-correction-small` | 140M BARTpho (T4) | 22,19% | 22,64% | 22,27% | -12,31% | 9,19% | 7,98% | 100% | 127,6 / 323,9 |
 | *Zero-Shot LLM* | `gpt-6-luna` (Codex) | Frontier LLM (API) | 36,44% | 51,35% | 38,68% | 12,31% | 9,76% | 12,85% | 100% | 5.152 / 8.852 |
 | *Zero-Shot LLM* | `Qwen-27B` *(Teacher LLM)* | 27B (API) | 42,03% | 45,10% | 42,61% | 20,69% | 26,12% | 7,05% | 100% | 907 / 2.315 |
-| *Non-Neural* | `Stage1-Stat` (Corpus Bigram, 74K) | Statistical (CPU) | 60,73% | 51,63% | 58,66% | 44,43% | 34,45% | 2,24% | 0% | 7,4 / 28,3 |
-| *Ours — Stage 1* | `Dual-Head BamiBERT` (PP 3) | 158 MB ONNX INT8 (CPU) | 76,03% | 56,08% | 70,98% | 55,44% | 42,97% | 0,57% | 0% | 12,0 / 132,8 |
-| *Ours — Stage 1* | `Soft-Masked BamiBERT` (PP 2) | 168 MB ONNX INT8 (CPU) | 76,60% | 56,59% | 71,54% | 55,53% | 43,16% | 0,59% | 0% | **15,8 / 34,1** |
-| *Ours — Stage 1* | **`Soft-Masked ViSoBERT` (PP 2)** | **148 MB ONNX INT8 (CPU)** | **78,97%** | 58,78% | **73,90%** | 58,07% | 45,26% | **0,52%** | **0%** | **15,3 / 33,4** |
-| *Ours — Stage 2* | `ViT5-base LoRA (+PLD)` (PP 5+6) | 220M + 13,5M (GPU) | 59,63% | 56,48% | 58,97% | 47,06% | 38,09% | 2,03% | 100% | 257,5 / 699,9 |
-| *Ours — Stage 2* | `Qwen3-0.6B LoRA (No PLD)` | 0,6B + 38,5M (GPU) | 75,28% | **68,75%** | 73,87% | **63,75%** | **54,16%** | 1,46% | 100% | 644,7 / 1.761,0 |
-| *Ours — Stage 2* | `Qwen3-0.6B LoRA (+PLD)` (PP 4+6) | 0,6B + 38,5M (GPU) | 75,03% | 68,52% | 73,63% | 63,58% | 53,88% | 1,46% | 100% | 373,6 / 730,0 |
-| *Ours — Cascade* | **`Full Cascade`: BamiBERT + Qwen3-0.6B (`tau=0,90`)** | **168M ONNX + 0,6B LoRA** | 76,29% | 65,60% | **73,88%** | 61,45% | 50,53% | 1,23% | 63,7% | 316,8 / 739,8 |
-| *Ours — Cascade* | `Full Cascade`: ViSoBERT + Qwen3-0.6B (`tau=0,85`) | 148M ONNX + 0,6B LoRA | 76,52% | 63,85% | 73,60% | 61,41% | 48,52% | 0,93% | 53,9% | 269,1 / 731,1 |
+| *Non-Neural* | `Stage1-Stat` (74K Corpus Bigram) | Statistical (CPU) | 60,73% | 51,63% | 58,66% | 44,43% | 34,45% | 2,24% | 0% | 7,4 / 28,3 |
+| *Ours — Stage 1 v1* | `Dual-Head BamiBERT` (PP 3) | 158 MB ONNX INT8 (CPU) | 76,03% | 56,08% | 70,98% | 55,44% | 42,97% | **0,57%** | 0% | 12,0 / 132,8 |
+| *Ours — Stage 1 v2* | `Soft-Masked BamiBERT v2` (PP 2) | 168 MB ONNX INT8 (CPU) | 76,52% | 58,16% | 71,98% | 56,65% | 44,11% | 0,66% | 0% | 16,4 / 37,1 |
+| *Ours — Stage 1 v2* | **`Soft-Masked ViSoBERT v2` (PP 2)** | **148 MB ONNX INT8 (CPU)** | **79,01%** | 61,88% | **74,86%** | 60,49% | 47,85% | 0,62% | **0%** | **15,3 / 34,4** |
+| *Ours — Stage 2 v2* | `ViT5-base LoRA v2` (4 ep, full LoRA) | 220M + 13M (T4) | 78,67% | **79,11%** | 78,76% | 73,17% | 62,87% | 1,71% | 100% | 263,4 / 704,7 |
+| *Ours — Stage 2 v2* | `Qwen3-0.6B LoRA v2 (No PLD)` | 0,6B + 20M (T4) | 79,18% | 77,53% | **78,85%** | 72,17% | 62,49% | 1,82% | 100% | 668,5 / 1.785,5 |
+| *Ours — Stage 2 v2* | `Qwen3-0.6B LoRA v2 (+PLD, n=5)` | 0,6B + 20M (T4) | 79,18% | 77,53% | **78,85%** | 72,09% | 62,49% | 1,82% | 100% | 391,7 / 788,1 |
+| *Ours — Stage 2 v2* | **`Qwen3-1.7B LoRA v2 (Ep2, +PLD)`** | **1,7B + 17M (T4)** | **79,23%** | 77,31% | **78,84%** | **73,63%** | **65,36%** | **1,45%** | 100% | 554,2 / 1.171,7 |
+| *Ours — Cascade v2* | **`ViSoBERT v2 + ViT5-base v2` (`tau=0,90`)** | **148M ONNX + 220M LoRA** | **79,60%** | 74,49% | **78,53%** | **70,13%** | 57,80% | 1,41% | **60,4%** | **208,5 / 673,0** |
+| *Ours — Cascade v2* | `BamiBERT v2 + ViT5-base v2` (`tau=0,90`) | 168M ONNX + 220M LoRA | 79,28% | 74,77% | 78,34% | 69,71% | **58,37%** | 1,42% | 66,5% | 229,5 / 695,6 |
+| *Ours — Cascade v2* | `BamiBERT v2 + Qwen3-0.6B v2` (`tau=0,90`) | 168M ONNX + 0,6B LoRA | 79,30% | 73,14% | 77,99% | 68,34% | 57,13% | 1,60% | 66,5% | 343,8 / 788,1 |
+
+> **Bước nhảy v1 → v2 trên `ViLexNorm Test`:** `ViT5-base` tăng **+19,79% F0.5** (`58,97% → 78,76%`), `Qwen3-0.6B` tăng **+5,22%** (`73,63% → 78,85%`), `Full Cascade` tăng **+4,65%** (`73,88% → 78,53%`), còn `Qwen3-1.7B Ep2` thiết lập kỷ lục **Exact Match `65,36%`** (+39,24% so với Teacher `Qwen-27B`).
 
 ### 2.2. Tập mù `VSEC Test` (`N = 9.341`, `mode = formal`)
 
-| Nhóm | Hệ thống | Kích thước / Nền tảng | P | R | **F0.5** | **ERR** | Exact | Over-Corr ↓ | Slow % | Lat P50 / P95 (ms) |
+| Nhóm | Hệ thống | Nền tảng | P | R | **F0.5** | **ERR** | Exact | Over-Corr ↓ | Slow % | Lat P50 / P95 (ms) |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| *Public SLM* | `nrl-ai/vn-spell-correction-small` | 140M BARTpho (GPU) | 71,33% | 60,24% | 68,80% | 42,24% | 49,47% | 0,81% | 100% | 314,8 / 529,5 |
+| *Public SLM* | `nrl-ai/vn-spell-correction-small` | 140M BARTpho (T4) | 71,33% | 60,24% | 68,80% | 42,24% | 49,47% | 0,81% | 100% | 314,8 / 529,5 |
 | *Zero-Shot LLM* | `Qwen-27B` *(Teacher LLM)* | 27B (API) | 65,91% | **85,16%** | 69,03% | 46,52% | **63,41%** | 1,85% | 100% | 1.867 / 3.214 |
-| *Ours — Stage 1* | `Soft-Masked ViSoBERT` | 148 MB ONNX INT8 (CPU) | 70,53% | 25,94% | 52,48% | 21,64% | 22,81% | 0,20% | 0% | 23,6 / 385,2 |
-| *Ours — Stage 1* | `Dual-Head BamiBERT` (PP 3) | 158 MB ONNX INT8 (CPU) | 81,73% | 36,91% | 65,76% | 34,36% | 33,02% | 0,15% | 0% | **16,8 / 33,3** |
-| *Ours — Stage 1* | `Soft-Masked BamiBERT` (PP 2) | 168 MB ONNX INT8 (CPU) | 84,27% | 43,00% | 70,70% | 40,43% | 38,97% | 0,15% | 0% | 21,6 / 268,9 |
-| *Ours — Stage 2* | `Qwen3-0.6B LoRA (+PLD)` | 0,6B + 38,5M (GPU) | 83,33% | 46,03% | 71,71% | 44,32% | 42,48% | 0,12% | 100% | 570,2 / 866,8 |
-| *Ours — Stage 2* | `ViT5-base LoRA (+PLD)` | 220M + 13,5M (GPU) | 80,20% | 59,02% | 74,83% | **53,68%** | 53,35% | 0,30% | 100% | 675,0 / 1.159,9 |
-| *Ours — Cascade* | **`Full Cascade`: BamiBERT + Qwen3-0.6B (`tau=0,90`)** | **168M ONNX + 0,6B LoRA** | **86,89%** | 45,75% | **73,64%** | 44,07% | 42,30% | **0,11%** | **31,0%** | **42,2 / 852,2** |
-| *Ours — Cascade* | **`Full Cascade`: BamiBERT + ViT5-base (`tau=0,90`)** | **168M ONNX + 220M LoRA** | 84,63% | 50,92% | **74,74%** | 47,85% | 46,49% | 0,18% | **31,0%** | **43,3 / 1.126,3** |
-| *Ours — Cascade* | **`Full Cascade`: BamiBERT + ViT5-base (`tau=0,96`)** | **168M ONNX + 220M LoRA** | 80,36% | 58,86% | **74,89%** | 53,65% | 53,24% | 0,30% | 98,6% | 748,9 / 1.270,5 |
+| *Ours — Stage 1 v2* | `Soft-Masked ViSoBERT v2` | 148 MB ONNX INT8 (CPU) | 66,25% | 27,85% | 51,93% | 21,22% | 23,94% | 0,29% | 0% | 34,4 / 55,7 |
+| *Ours — Stage 1 v1* | `Dual-Head BamiBERT` (PP 3) | 158 MB ONNX INT8 (CPU) | 81,73% | 36,91% | 65,76% | 34,36% | 33,02% | 0,15% | 0% | **16,8 / 33,3** |
+| *Ours — Stage 1 v2* | `Soft-Masked BamiBERT v2` (PP 2) | 168 MB ONNX INT8 (CPU) | 82,61% | 47,11% | **71,79%** | 43,17% | 42,27% | 0,21% | 0% | 34,2 / 55,2 |
+| *Ours — Stage 2 v2* | `Qwen3-0.6B LoRA v2 (+PLD)` | 0,6B + 20M (T4) | 83,91% | 54,48% | 75,72% | 51,35% | 50,16% | 0,20% | 100% | 571,2 / 872,0 |
+| *Ours — Stage 2 v2* | **`ViT5-base LoRA v2`** | **220M + 13M (T4)** | 84,59% | **62,80%** | **79,10%** | **58,27%** | **57,16%** | 0,25% | 100% | 682,2 / 1.172,8 |
+| *Ours — Cascade v2* | `BamiBERT v2 + Qwen3-0.6B v2` (`tau=0,90`) | 168M ONNX + 0,6B LoRA | 85,71% | 51,86% | 75,81% | 49,02% | 47,53% | 0,16% | **44,3%** | **47,9 / 888,8** |
+| *Ours — Cascade v2* | `BamiBERT v2 + ViT5-base v2` (`tau=0,90`) | 168M ONNX + 220M LoRA | 86,48% | 56,89% | 78,33% | 53,65% | 51,91% | 0,18% | **44,3%** | 48,7 / 1.134,5 |
+| *Ours — Cascade v2* | **`BamiBERT v2 + Qwen3-1.7B Ep1` (`tau=0,90`)** | **168M ONNX + 1,7B LoRA** | **90,19%** | 55,10% | **80,00%** | 54,07% | 51,08% | **0,09%** | **44,3%** | **48,7 / 1.491,8** |
+
+> **Phát hiện nổi bật trên `VSEC Test`:** Kiến trúc 2 tầng `BamiBERT v2 + Qwen3-1.7B` đạt **`80,00%` F0.5 · `90,19%` Precision · `0,09%` Over-Correction** ở độ trễ trung vị chỉ **`48,7 ms`** (55,7% câu giải quyết xong ngay tại Stage 1 ONNX INT8 CPU) — vượt Teacher `Qwen-27B` **+10,97% F0.5** và **nhanh hơn 38×**! *(Đánh giá bổ sung bản `Qwen3-1.7B Ep2` trên `VSEC Test` đang chạy trên Kaggle Acc #2 và sẽ được cập nhật ngay khi hoàn tất.)*
 
 ---
 
-## 3. Bảng 2 — Ablation Study & Định lượng từng phương pháp
+## 3. Bảng 2 — Chẩn đoán toàn diện 14 nhóm lỗi (`Stress14`, `N = 700`)
 
-### 3.1. Kiến trúc Stage 1: PP 2 (`Soft-Masked`) vs PP 3 (`Dual-Head`) & Backbone (`BamiBERT` vs `ViSoBERT`)
-- Trên cùng `BamiBERT`, **`Soft-Masked`** vượt **`Dual-Head`** trên cả 3 tập (`dev_stage1`: `72,30%` vs `72,07%`; `ViLexNorm Test`: `71,54%` vs `70,98%`; **`VSEC Test`: `70,70%` vs `65,76%` (+4,94% F0.5 / +6,07% ERR)**).
-- **Chuyên biệt miền theo backbone:** `ViSoBERT` (pretrain mạng xã hội) thắng trên `ViLexNorm Test` (**`73,90%`** tại `15,3 ms` P50), còn `BamiBERT` (pretrain 129 GB đa miền) vượt **+18,22% F0.5** trên `VSEC Test` (`70,70%` vs `52,48%`) và dẫn đầu trung bình đa miền.
+Đánh giá hoàn toàn độc lập (50 câu × 14 nhóm lỗi sinh từ các câu mục tiêu `dev_stage2` chưa từng thấy khi train):
 
-### 3.2. Tắt từng thành phần Stage 1 (`Soft-Masked BamiBERT ONNX INT8`)
+| Nhóm lỗi (`Stress14`, 50 câu/nhóm) | `ViT5-base v2` (220M) | `Qwen3-0.6B v2` (+PLD) | `Qwen3-1.7B Ep1` (+PLD) | **`Qwen3-1.7B Ep2` (+PLD)** |
+| :--- | :---: | :---: | :---: | :---: |
+| `01_raw_telex` *(Quên bật bộ gõ)* | 85,67% | **89,68%** | 83,19% | 84,31% |
+| `02_qwerty_sub` *(Trượt phím QWERTY)* | 82,99% | **84,01%** | 81,91% | 81,22% |
+| `03_transposition` *(Đảo 2 phím)* | 85,50% | 93,33% | **95,02%** | 91,93% |
+| `04_drop_char_mod` *(Rớt phím dấu / chữ cuối)* | 81,78% | 73,39% | 79,76% | **82,21%** |
+| `05_key_insertion` *(Kẹt phím / dư chữ)* | 86,42% | 87,14% | **92,55%** | 92,27% |
+| `06_ime_english` *(UniKey ăn nhầm tiếng Anh)* | 70,62% | 95,95% | 96,99% | **100,00%** *(50/50 Exact!)* |
+| `07_missing_diacritics` *(Mất dấu toàn bộ/một phần)* | **75,62%** | 72,94% | 70,77% | 75,41% |
+| `08_tone_confusion` *(Nhầm thanh điệu hỏi/ngã)* | 87,18% | 83,33% | 84,25% | **87,94%** |
+| `09_regional_onset` *(Phụ âm vùng miền s/x, tr/ch, l/n)* | **83,53%** | 78,89% | 75,45% | 76,57% |
+| `10_rhyme_coda` *(Nhầm vần / âm cuối n/ng, t/c)* | 80,68% | **84,23%** | 80,46% | 83,89% |
+| `11_word_glue` *(Dính từ / thiếu dấu cách)* | 80,65% | 80,00% | 80,39% | **81,75%** *(80% Exact)* |
+| `12_word_split` *(Tách nhầm 1 từ làm 2)* | 79,79% | 82,71% | **89,69%** | 87,04% *(90% Exact)* |
+| `13_teencode_hybrid` *(Teencode & Telex ghép lai)* | 90,19% | 90,00% | **98,59%** | 97,60% *(94% Exact)* |
+| `14_clean_codeswitch` *(Câu sạch & Code-switching)* | **100,00%** | **100,00%** | **100,00%** | **100,00%** *(0% Over-Corr)* |
+| **TỔNG 14 NHÓM (`N = 700`) — F0.5 / ERR / Exact / OC↓** | 82,06% / 81,07% / 71,86% / 1,04% | 83,48% / 82,91% / 73,14% / 0,87% | 83,81% / 81,79% / 72,29% / **0,54%** | 🏆**85,13% / 84,02% / 76,29% / 0,67%** |
 
-| Biến thể | `dev_stage1` (2.120) F0.5 / ERR / Over-Corr | `ViLexNorm Test` (1.045) F0.5 / ERR / Over-Corr |
-| :--- | :---: | :---: |
-| Full Stage 1 (Soft-Masked BamiBERT + Telex/QWERTY + Gate) | 72,54% / 86,10% / **1,00%** | 71,54% / 55,53% / **0,59%** |
-| `w/o Confidence Gate` | 73,58% / 86,65% / 1,26% *(+26% Over-Corr)* | **68,17%** *(-3,37%)* / 55,07% / 0,94% *(+59% Over-Corr)* |
-| `w/o QWERTY 2D Weights` | 72,43% / 86,10% / 1,01% | 71,42% / 55,53% / 0,59% *(và -4,26% trên Stage1-Stat)* |
-| `w/o Reverse-Telex Rescue` *(thuần neural đã train `--dynamic-noise`)* | **77,45%** / **88,51%** / 1,02% | **72,10%** / **56,36%** / 0,59% |
-
-> **Phát hiện khoa học trung thực:** Khi `Soft-Masked BamiBERT` đã được huấn luyện trực tiếp với `--dynamic-noise` Telex/QWERTY suốt 5 epoch (PP 5), mô hình đã nội hóa tốt vật lý bàn phím Telex nên tắt lớp ghi đè hậu xử lý OOV còn tăng thêm +4,91% F0.5 trên `dev_stage1`; ngược lại, **Confidence Gate** đóng vai trò sống còn (**+3,37% F0.5** và giảm 37% lỗi sửa quá tay trên `ViLexNorm Test`), còn **QWERTY 2D Weights** đặc biệt phát huy mạnh trong chế độ phi-neural (`+4,26% F0.5`).
-
-### 3.3. Bảng 3 — Chứng minh định lượng Control Token `<casual>` vs `<formal>` (PP 6)
-Đánh giá `Qwen3-0.6B LoRA` trên tập `dev_stage2` miền mạng xã hội & song ngữ (`N = 400` câu/chế độ):
-
-| Chế độ Control Token | P | R | **F0.5** | **ERR** | **Tỷ lệ giữ nguyên Teencode** |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **`<casual>`** *(giữ teencode, chỉ sửa lỗi phím/dấu)* | 63,61% | 62,48% | **63,38%** | **70,36%** | **95,7%** (`247 / 258`) |
-| **`<formal>`** *(mở rộng chuẩn hóa toàn diện)* | 56,54% | 55,02% | **56,23%** | **65,40%** | **5,1%** (`22 / 435`, tức mở rộng **94,9%**) |
-
-→ **Chỉ bằng 1 Control Token đầu vào trên duy nhất 1 mô hình 0,6B**, độ chênh kiểm soát phong cách đạt **90,6 điểm phần trăm** (`95,7%` vs `5,1%`).
-
-### 3.4. Bảng 4 — Hiệu quả tăng tốc Prompt Lookup Decoding (PP 4) & Quét ngưỡng `tau` trên Dev
-- **PLD trên `Qwen3-0.6B LoRA` (`ViLexNorm Test`, `N = 1.045`):**
-  - `No PLD`: `F0.5 = 73,87%`, `Lat P50 / P95 = 644,7 / 1.761,0 ms`.
-  - `+ PLD (n=5)`: `F0.5 = 73,63%`, `Lat P50 / P95 = 373,6 / 730,0 ms` → **tăng tốc thực tế 1,73× (P50) và 2,41× (P95)** với độ lệch F0.5 chỉ 0,24%. *(Trên kiến trúc Encoder-Decoder `ViT5`, PLD gần như không tăng tốc do cơ chế cross-attention tách rời — phát hiện thực nghiệm hữu ích cho phần thảo luận kiến trúc.)*
-- **Quét ngưỡng `tau` trên `ViLexNorm Dev` (`N = 1.050`, chọn hoàn toàn trên Dev):** Đạt đỉnh chữ U ngược sạch đẹp tại **`tau = 0,90, min_tau = 0,65` (`Dev F0.5 = 71,84%`)**, vượt cả mức quá lỏng `tau = 0,75` (`71,27%`) lẫn mức chạy chậm 99,9% `tau = 0,98` (`71,15%`).
+*Tham chiếu nhanh:* `Stage 1 BamiBERT v2` (1-pass CPU, `23,3 ms`) đạt **`73,80%`** F0.5 (`0,50%` OC); `Cascade BamiBERT v2 + Qwen3-0.6B v2` đạt **`80,92%`** tại P50 chỉ **`33,9 ms`** (chỉ đẩy 45,6% câu sang Slow Path).
 
 ---
 
-## 4. Checkpoint & Artefact đã lưu cục bộ
-- **Stage 1 ONNX INT8 + PyTorch:** `outputs/kaggle_stage1/{ckpt_bamibert_softmasked, ckpt_bamibert_dualhead, ckpt_visobert_softmasked}/`
-- **Stage 2 LoRA Adapters:** `outputs/kaggle_stage2/{ckpt_qwen3_06b_lora, ckpt_vit5_lora}/`
-- **Raw Benchmark Logs:**
-  - `outputs/qwen27b_vilexnorm_test.jsonl`, `outputs/codex_vilexnorm_test.jsonl`, `outputs/qwen27b_vsec_test.jsonl`
-  - `outputs/stage1_final_benchmarks.md`, `outputs/kaggle_stage2/stage2_results.md`, `outputs/kaggle_cascade/final_paper_tables.md`
+## 4. Ablation Study, Control Tokens (PP 6) & PLD (PP 4)
+
+### 4.1. Kiến trúc Stage 1 & Thành phần PP 1–PP 3
+- Trên cùng `BamiBERT`, **`Soft-Masked` (PP 2)** vượt **`Dual-Head` (PP 3)** trên cả 3 tập (`dev_stage1`: `72,30%` vs `72,07%`; `ViLexNorm`: `71,54%` vs `70,98%`; **`VSEC`: `70,70%` vs `65,76%`, +4,94% F0.5**).
+- **Chuyên biệt miền theo backbone:** `ViSoBERT v2` (pretrain mạng xã hội) dẫn đầu `ViLexNorm` (**`74,86%`** tại `15,3 ms` P50), còn `BamiBERT v2` (129 GB đa miền) vượt **+19,86% F0.5** trên `VSEC` (`71,79%` vs `51,93%`).
+- **Tắt từng thành phần (`Soft-Masked BamiBERT ONNX INT8`):** Bỏ **Confidence Gate** làm tụt **-3,37% F0.5** và tăng **+59% Over-Correction** trên `ViLexNorm Test` (`0,59% → 0,94%`); bỏ **QWERTY 2D Weights** làm giảm **-4,26% F0.5** ở chế độ phi-neural (`Stage1-Stat`).
+
+### 4.2. Chứng minh định lượng Control Token `<casual>` vs `<formal>` (PP 6) trên v2
+
+| Mô hình Stage 2 v2 | `<casual>` F0.5 / ERR / **Giữ Teencode** | `<formal>` F0.5 / ERR / **Giữ Teencode** | **Độ chênh kiểm soát** |
+| :--- | :---: | :---: | :---: |
+| `ViT5-base LoRA v2` (220M) | 71,62% / 78,49% / **95,3%** (`246/258`) | 67,39% / 74,71% / **2,3%** (`10/435`, mở rộng 97,7%) | **93,0 điểm %** |
+| `Qwen3-0.6B LoRA v2` (0,6B) | 69,64% / 75,93% / **93,0%** (`240/258`) | 66,08% / 73,73% / **3,4%** (`15/435`, mở rộng 96,6%) | 89,6 điểm % |
+| **`Qwen3-1.7B LoRA v2 (Ep2)`** | 🏆**73,07% / 78,81% / 95,0%** (`245/258`) | 🏆**68,74% / 75,27% / 3,7%** (`16/435`, mở rộng 96,3%) | **91,3 điểm %** |
+
+### 4.3. Prompt Lookup Decoding (PP 4) & Quét ngưỡng `tau` trên Dev
+- **PLD không suy hao trên `Qwen3-0.6B LoRA v2` (`ViLexNorm Test`, `N = 1.045`):**
+  - `No PLD`: `F0.5 = 78,85%`, `Exact = 62,49%`, `Lat P50 / P95 = 668,5 / 1.785,5 ms`.
+  - `+ PLD (n=5)`: **`F0.5 = 78,85%` (suy hao đúng 0,00%!)**, `Exact = 62,49%`, `Lat P50 / P95 = 391,7 / 788,1 ms` → **tăng tốc thực tế 1,71× (P50) và 2,27× (P95)**!
+- **Quét ngưỡng `tau` trên `ViLexNorm Dev` (`N = 1.050`, chọn hoàn toàn trên Dev):** Cả hai tổ hợp v2 đều đạt đỉnh tối ưu chữ U ngược sạch đẹp tại cùng một điểm **`tau = 0,90, min_tau = 0,65`**:
+  - `BamiBERT v2 + ViT5 v2`: `0,80 → 75,95%` · `0,85 → 75,99%` · **`0,90 → 76,34%`** · `0,94 → 76,17%`.
+  - `BamiBERT v2 + Qwen3-0.6B v2`: `0,85 → 77,65%` · **`0,90 → 78,31%`** · `0,94 → 78,28%`.
+
+---
+
+## 5. Checkpoint & Artefact v2 đã lưu cục bộ
+- **Stage 1 v2 ONNX INT8:** `outputs/kaggle_stage1_v2/{ckpt_bamibert_softmasked_v2, ckpt_visobert_softmasked_v2}/`
+- **Stage 2 v2 LoRA Adapters:** `outputs/kaggle_stage2_v2_vit5/ckpt_vit5_lora_v2/` (`49,5 MB`), `outputs/kaggle_stage2_v2_qwen/ckpt_qwen3_06b_lora_v2/` (`80,8 MB`), `outputs/kaggle_stage2_v2_qwen17b_ep2/ckpt_qwen3_17b_lora_v2/` (`69,8 MB`)
+- **Raw Benchmark Logs:** `outputs/kaggle_cascade_v2/final_paper_tables_v2.md`, `outputs/kaggle_stage2_v2_vit5/stage2_vit5_v2_results.md`, `outputs/kaggle_stage2_v2_qwen/stage2_qwen_v2_results.md`, `outputs/kaggle_stage2_v2_qwen17b_ep2/stage2_qwen17b_v2_ep2_results.md`
