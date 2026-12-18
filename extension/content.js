@@ -1,6 +1,9 @@
 // ViTelex-SLM Chrome Extension Content Script
-// Hotkeys: Alt+Shift+V (restore with selected mode), Alt+Shift+F (formal mode)
+// Triggered via Chrome Commands (Alt+Q / Alt+Shift+Q), right-click context menu, or capture-phase hotkeys.
 (() => {
+  if (window.__VITELEX_LOADED__) return;
+  window.__VITELEX_LOADED__ = true;
+
   function showToast(msg, isError = false) {
     let el = document.getElementById("vitelex-toast");
     if (!el) {
@@ -33,8 +36,12 @@
   }
 
   function getActiveEditable() {
-    const el = document.activeElement;
-    if (!el) return null;
+    let el = document.activeElement;
+    // Pierce open Shadow DOM hosts (e.g. modern web components)
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+      el = el.shadowRoot.activeElement;
+    }
+    if (!el || el === document.body) return null;
     if (el.tagName === "TEXTAREA") return { el, kind: "input" };
     if (el.tagName === "INPUT" && ["text", "search", "email", "url", ""].includes((el.type || "").toLowerCase())) {
       return { el, kind: "input" };
@@ -43,16 +50,22 @@
     return null;
   }
 
-  async function restoreActiveField(overrideMode = null) {
+  let busy = false;
+
+  async function restoreActiveField(overrideMode = null, silentIfUnfocused = false) {
     const target = getActiveEditable();
     if (!target) {
-      showToast("ViTelex: hãy đặt con trỏ vào ô nhập văn bản trước.", true);
+      if (!silentIfUnfocused && window === window.top) {
+        showToast("ViTelex: hãy bấm con trỏ vào ô nhập văn bản trước.", true);
+      }
       return;
     }
+    if (busy) return;
 
     const rawText = target.kind === "input" ? target.el.value : (target.el.innerText || "");
     if (!rawText.trim()) return;
 
+    busy = true;
     const prefs = await new Promise((resolve) =>
       chrome.storage.local.get(
         { mode: "casual", model: "bamibert_softmasked", stage2_model: "off" },
@@ -90,23 +103,43 @@
             target.el.dispatchEvent(new InputEvent("input", { bubbles: true }));
           }
         }
-        const pathTag = data.used_slow_path ? `Tầng 2` : `${(data.edits || []).length} từ`;
+        const pathTag = data.used_slow_path ? "Tầng 2" : `${(data.edits || []).length} từ`;
         showToast(`ViTelex (${mode}): ${pathTag} · ${data.latency_ms.toFixed(1)} ms`);
       } else {
         showToast(`ViTelex (${mode}): câu đã chuẩn · ${data.latency_ms.toFixed(1)} ms`);
       }
-    } catch (err) {
+    } catch (_) {
       showToast("ViTelex: chưa chạy server local (python demo/server.py).", true);
+    } finally {
+      busy = false;
     }
   }
 
-  window.addEventListener("keydown", (e) => {
-    if (e.altKey && e.shiftKey && e.code === "KeyV") {
-      e.preventDefault();
-      restoreActiveField(null);
-    } else if (e.altKey && e.shiftKey && e.code === "KeyF") {
-      e.preventDefault();
-      restoreActiveField("formal");
+  // Triggered by background service worker (Chrome Commands Alt+Q / Alt+Shift+Q & right-click menu)
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === "VITELEX_RUN") {
+      restoreActiveField(msg.overrideMode ?? null, window !== window.top);
     }
   });
+
+  // Capture-phase fallback so web apps calling stopPropagation() cannot swallow hotkeys
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyQ") {
+        e.preventDefault();
+        e.stopPropagation();
+        restoreActiveField(null);
+      } else if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && (e.code === "KeyQ" || e.code === "KeyF")) {
+        e.preventDefault();
+        e.stopPropagation();
+        restoreActiveField("formal");
+      } else if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === "KeyV") {
+        e.preventDefault();
+        e.stopPropagation();
+        restoreActiveField(null);
+      }
+    },
+    true
+  );
 })();

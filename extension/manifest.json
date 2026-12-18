@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "ViTelex-SLM — Real-Time Vietnamese Restorer",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Khôi phục dấu, sửa 14 nhóm lỗi Telex/QWERTY và chuẩn hóa tiếng Việt 2 tầng cục bộ.",
-  "permissions": ["storage"],
+  "permissions": ["storage", "contextMenus", "activeTab", "scripting"],
   "host_permissions": ["http://127.0.0.1:8787/*", "http://localhost:8787/*"],
   "action": {
     "default_popup": "popup.html",
@@ -12,10 +12,21 @@
   "background": {
     "service_worker": "background.js"
   },
+  "commands": {
+    "restore-default": {
+      "suggested_key": { "default": "Alt+Q" },
+      "description": "Hiệu đính ô đang gõ theo chế độ đã chọn"
+    },
+    "restore-formal": {
+      "suggested_key": { "default": "Alt+Shift+Q" },
+      "description": "Chuẩn hóa nhanh sang Formal"
+    }
+  },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
       "js": ["content.js"],
+      "all_frames": true,
       "run_at": "document_idle"
     }
   ]
