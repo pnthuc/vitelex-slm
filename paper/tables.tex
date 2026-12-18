@@ -1,0 +1,193 @@
+% =============================================================================
+% ViTelex-SLM v2 — Publication-Ready LaTeX Tables (6 Tables)
+% Compatible with IEEEtran (KSE/RIVF/NICS), Springer LNCS/CCIS (SOICT),
+% and ACL/EMNLP/VLSP/PACLIC templates.
+% Required packages: \usepackage{booktabs, multirow, array}
+% =============================================================================
+
+% -----------------------------------------------------------------------------
+% Table 1: 4-Domain Leak-Free Corpus + v2 14-Error Augmentation
+% -----------------------------------------------------------------------------
+\begin{table*}[t]
+\centering
+\caption{Summary of the 4-domain leak-free training and distillation corpus (v2). All 51,053 clean unique sentences pass 3-stage anti-leakage filtering (exact, diacritic-stripped, and 4-gram Jaccard $\ge 0.50$) against all 11,436 blind evaluation rows (ViLexNorm Dev 1,050; ViLexNorm Test 1,045; VSEC Test 9,341).}
+\label{tab:dataset}
+\small
+\begin{tabular}{llrl}
+\toprule
+\textbf{Domain} & \textbf{Source} & \textbf{Clean Sents.} & \textbf{Role in Training Pipeline} \\
+\midrule
+1A. Social Media (Gold) & ViLexNorm \texttt{train} & 8,259 & \texttt{<formal>} Stage 2 supervision only (excluded from \texttt{<casual>}) \\
+1B. Social Media (Distilled) & ViCTSD + ViHSD $\rightarrow$ Qwen-27B & 4,223 & Dual-mode (\texttt{<casual>} + \texttt{<formal>}) distillation (non-toxic) \\
+2. Education / Reviews & UIT-VSFC (\texttt{train}+\texttt{valid}) & 11,201 & Real student feedback (\texttt{test} split held out) \\
+3. Web / Formal News & FineWeb-2 (\texttt{vie\_Latn}) & 24,929 & Diverse named entities \& clean orthography \\
+4. Bilingual VI--EN Chat & Qwen-27B (20 topics, $\ge 30\%$ diacritics) & 2,441 & Code-switching preservation + Telex/QWERTY noise \\
+\midrule
+\textbf{v2 14-Error Augmentation} & \textbf{Balanced 14-category corruption} & \textbf{+37,227 pairs} & Key insertion, IME-mangled EN, rhyme/coda, word glue/split, hybrid slang \\
+\textbf{Total (0\% Eval Overlap)} & \textbf{Stage 1 / Stage 2 v2 / Stress14} & \textbf{51,053 base} & \textbf{S1:} 51,051/2,120;\; \textbf{S2 v2:} 141,646/5,893;\; \textbf{Stress14:} 700 (held-out) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% -----------------------------------------------------------------------------
+% Table 2: Main Results on Blind ViLexNorm Test (N = 1,045, formal)
+% -----------------------------------------------------------------------------
+\begin{table*}[t]
+\centering
+\caption{Main results on the blind \textbf{ViLexNorm Test} benchmark ($N = 1{,}045$, \texttt{formal} mode). Stage 1 ONNX INT8 models run on pure CPU; Stage 2 v2 models and public Seq2Seq baselines run on T4 GPU; zero-shot LLMs are queried via API. Over-Corr denotes false edits on already-correct tokens ($\downarrow$ lower is better).}
+\label{tab:main_vilexnorm}
+\small
+\begin{tabular}{llcccccccc}
+\toprule
+\textbf{Group} & \textbf{System} & \textbf{P} & \textbf{R} & \textbf{F$_{0.5}$} & \textbf{ERR} & \textbf{Exact} & \textbf{Over-Corr $\downarrow$} & \textbf{Slow \%} & \textbf{Lat. P50/P95 (ms)} \\
+\midrule
+\textit{Trivial} & Leave-As-Is & 100.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.0 & 0.0 / 0.0 \\
+\textit{Public SLM} & \texttt{bmd1905/vi-corr-v2} (400M) & 10.18 & 12.84 & 10.62 & -42.09 & 0.38 & 12.99 & 100.0 & 261.4 / 619.8 \\
+\textit{Public SLM} & \texttt{nrl-ai/vn-spell-small} (140M) & 22.19 & 22.64 & 22.27 & -12.31 & 9.19 & 7.98 & 100.0 & 127.6 / 323.9 \\
+\textit{Zero-Shot LLM} & \texttt{gpt-6-luna} (Frontier API) & 36.44 & 51.35 & 38.68 & 12.31 & 9.76 & 12.85 & 100.0 & 5,152 / 8,852 \\
+\textit{Zero-Shot LLM} & \texttt{Qwen-27B} (Teacher API) & 42.03 & 45.10 & 42.61 & 20.69 & 26.12 & 7.05 & 100.0 & 907 / 2,315 \\
+\textit{Non-Neural} & \texttt{Stage1-Stat} (74K Corpus Bigram) & 60.73 & 51.63 & 58.66 & 44.43 & 34.45 & 2.24 & 0.0 & 7.4 / 28.3 \\
+\midrule
+\textit{Ours (Stage 1)} & Dual-Head BamiBERT (ONNX INT8) & 76.03 & 56.08 & 70.98 & 55.44 & 42.97 & \textbf{0.57} & 0.0 & 12.0 / 132.8 \\
+\textit{Ours (Stage 1 v2)} & Soft-Masked BamiBERT v2 (ONNX INT8) & 76.52 & 58.16 & 71.98 & 56.65 & 44.11 & 0.66 & 0.0 & 16.4 / 37.1 \\
+\textit{Ours (Stage 1 v2)} & \textbf{Soft-Masked ViSoBERT v2 (ONNX INT8)} & \textbf{79.01} & 61.88 & \textbf{74.86} & 60.49 & 47.85 & 0.62 & \textbf{0.0} & \textbf{15.3 / 34.4} \\
+\midrule
+\textit{Ours (Stage 2 v2)} & ViT5-base LoRA v2 (220M) & 78.67 & \textbf{79.11} & 78.76 & 73.17 & 62.87 & 1.71 & 100.0 & 263.4 / 704.7 \\
+\textit{Ours (Stage 2 v2)} & Qwen3-0.6B LoRA v2 (No PLD) & 79.18 & 77.53 & \textbf{78.85} & 72.17 & 62.49 & 1.82 & 100.0 & 668.5 / 1,785.5 \\
+\textit{Ours (Stage 2 v2)} & Qwen3-0.6B LoRA v2 (+PLD, $n{=}5$) & 79.18 & 77.53 & \textbf{78.85} & 72.09 & 62.49 & 1.82 & 100.0 & 391.7 / 788.1 \\
+\textit{Ours (Stage 2 v2)} & \textbf{Qwen3-1.7B LoRA v2 (Ep2, +PLD)} & \textbf{79.23} & 77.31 & 78.84 & \textbf{73.63} & \textbf{65.36} & \textbf{1.45} & 100.0 & 554.2 / 1,171.7 \\
+\midrule
+\textit{Ours (Cascade v2)} & \textbf{ViSoBERT v2 + ViT5 v2 ($\tau{=}0.90$)} & \textbf{79.60} & 74.49 & \textbf{78.53} & \textbf{70.13} & 57.80 & \textbf{1.41} & \textbf{60.4} & \textbf{208.5 / 673.0} \\
+\textit{Ours (Cascade v2)} & BamiBERT v2 + ViT5 v2 ($\tau{=}0.90$) & 79.28 & 74.77 & 78.34 & 69.71 & \textbf{58.37} & 1.42 & 66.5 & 229.5 / 695.6 \\
+\textit{Ours (Cascade v2)} & BamiBERT v2 + Qwen3-0.6B v2 ($\tau{=}0.90$) & 79.30 & 73.14 & 77.99 & 68.34 & 57.13 & 1.60 & 66.5 & 343.8 / 788.1 \\
+\textit{Ours (Cascade v2)} & BamiBERT v2 + Qwen3-1.7B Ep2 ($\tau{=}0.90$) & 78.98 & 72.58 & 77.61 & 69.25 & \textbf{59.62} & \textbf{1.29} & 66.5 & 470.2 / 1,146.4 \\
+\textit{Ours (Cascade v2)} & ViSoBERT v2 + Qwen3-1.7B Ep2 ($\tau{=}0.90$) & 79.25 & 72.24 & 77.74 & 68.92 & 58.95 & 1.30 & \textbf{60.4} & 443.6 / 1,151.1 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% -----------------------------------------------------------------------------
+% Table 3: Main Results on Blind VSEC Test (N = 9,341, formal)
+% -----------------------------------------------------------------------------
+\begin{table*}[t]
+\centering
+\caption{Main results on the blind \textbf{VSEC Test} benchmark ($N = 9{,}341$, \texttt{formal} mode). Standalone \texttt{Qwen3-1.7B Ep2 (+PLD)} sets the overall record at \textbf{81.62\% F$_{0.5}$} and \textbf{0.13\% Over-Corr} (+12.59\% F$_{0.5}$ over Qwen-27B). At $\tau = 0.90$, Stage 1 resolves 55.7\% of sentences on CPU, enabling \texttt{BamiBERT v2 + Qwen3-1.7B} to sustain \textbf{79.97\%--80.00\% F$_{0.5}$} at 48.8\,ms median latency (18.8$\times$ faster than standalone Stage 2 and 38$\times$ faster than Qwen-27B).}
+\label{tab:main_vsec}
+\small
+\begin{tabular}{llcccccccc}
+\toprule
+\textbf{Group} & \textbf{System} & \textbf{P} & \textbf{R} & \textbf{F$_{0.5}$} & \textbf{ERR} & \textbf{Exact} & \textbf{Over-Corr $\downarrow$} & \textbf{Slow \%} & \textbf{Lat. P50/P95 (ms)} \\
+\midrule
+\textit{Public SLM} & \texttt{nrl-ai/vn-spell-small} (140M) & 71.33 & 60.24 & 68.80 & 42.24 & 49.47 & 0.81 & 100.0 & 314.8 / 529.5 \\
+\textit{Zero-Shot LLM} & \texttt{Qwen-27B} (Teacher API) & 65.91 & \textbf{85.16} & 69.03 & 46.52 & \textbf{63.41} & 1.85 & 100.0 & 1,867 / 3,214 \\
+\midrule
+\textit{Ours (Stage 1 v2)} & Soft-Masked ViSoBERT v2 (ONNX INT8) & 66.25 & 27.85 & 51.93 & 21.22 & 23.94 & 0.29 & 0.0 & 34.4 / 55.7 \\
+\textit{Ours (Stage 1)} & Dual-Head BamiBERT (ONNX INT8) & 81.73 & 36.91 & 65.76 & 34.36 & 33.02 & 0.15 & 0.0 & \textbf{16.8 / 33.3} \\
+\textit{Ours (Stage 1 v2)} & Soft-Masked BamiBERT v2 (ONNX INT8) & 82.61 & 47.11 & 71.79 & 43.17 & 42.27 & 0.21 & 0.0 & 34.2 / 55.2 \\
+\midrule
+\textit{Ours (Stage 2 v2)} & Qwen3-0.6B LoRA v2 (+PLD) & 83.91 & 54.48 & 75.72 & 51.35 & 50.16 & 0.20 & 100.0 & 571.2 / 872.0 \\
+\textit{Ours (Stage 2 v2)} & ViT5-base LoRA v2 (220M) & 84.59 & 62.80 & 79.10 & 58.27 & 57.16 & 0.25 & 100.0 & 682.2 / 1,172.8 \\
+\textit{Ours (Stage 2 v2)} & \textbf{Qwen3-1.7B LoRA v2 (Ep2, +PLD)} & \textbf{87.87} & \textbf{63.54} & \textbf{81.62} & \textbf{61.89} & \textbf{59.42} & \textbf{0.13} & 100.0 & 916.2 / 1,539.6 \\
+\midrule
+\textit{Ours (Cascade v2)} & BamiBERT v2 + Qwen3-0.6B v2 ($\tau{=}0.90$) & 85.71 & 51.86 & 75.81 & 49.02 & 47.53 & 0.16 & \textbf{44.3} & \textbf{47.9} / 888.8 \\
+\textit{Ours (Cascade v2)} & BamiBERT v2 + ViT5 v2 ($\tau{=}0.90$) & 86.48 & 56.89 & 78.33 & 53.65 & 51.91 & 0.18 & \textbf{44.3} & 48.7 / 1,134.5 \\
+\textit{Ours (Cascade v2)} & BamiBERT v2 + Qwen3-1.7B Ep1 ($\tau{=}0.90$) & \textbf{90.19} & 55.10 & \textbf{80.00} & 54.07 & 51.08 & \textbf{0.09} & \textbf{44.3} & \textbf{48.7} / 1,491.8 \\
+\textit{Ours (Cascade v2)} & \textbf{BamiBERT v2 + Qwen3-1.7B Ep2 ($\tau{=}0.90$)} & 88.99 & \textbf{56.88} & 79.97 & \textbf{55.21} & \textbf{52.46} & 0.12 & \textbf{44.3} & 48.8 / 1,486.9 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% -----------------------------------------------------------------------------
+% Table 4: Component Ablation & v2 Dev Routing Threshold (tau) Sweep
+% -----------------------------------------------------------------------------
+\begin{table*}[t]
+\centering
+\caption{(Top) Component ablation on Stage 1 \texttt{Soft-Masked BamiBERT (ONNX INT8)}. (Bottom) v2 Cascade confidence routing threshold sweep on \textbf{ViLexNorm Dev} ($N = 1{,}050$), consistently peaking at $\tau = 0.90, \tau_{\min} = 0.65$ across both Stage 2 families.}
+\label{tab:ablation}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Stage 1 Ablation Variant} & \multicolumn{3}{c}{\textbf{\texttt{dev\_stage1} ($N{=}2{,}120$, casual)}} & \multicolumn{3}{c}{\textbf{ViLexNorm Test ($N{=}1{,}045$, formal)}} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+ & \textbf{F$_{0.5}$} & \textbf{ERR} & \textbf{Over-Corr $\downarrow$} & \textbf{F$_{0.5}$} & \textbf{ERR} & \textbf{Over-Corr $\downarrow$} \\
+\midrule
+Full Stage 1 (Soft-Masked + Telex/QWERTY + Gate) & 72.54 & 86.10 & \textbf{1.00} & 71.54 & 55.53 & \textbf{0.59} \\
+\quad w/o Confidence Gate & 73.58 & 86.65 & 1.26 & 68.17 (-3.37) & 55.07 & 0.94 (+59\%) \\
+\quad w/o QWERTY 2D Weights & 72.43 & 86.10 & 1.01 & 71.42 (-0.12) & 55.53 & 0.59 \\
+\quad w/o Reverse-Telex Rescue (neural w/ dynamic noise) & \textbf{77.45} & \textbf{88.51} & 1.02 & \textbf{72.10} & \textbf{56.36} & 0.59 \\
+\midrule
+\textbf{v2 Dev $\tau$ Sweep (ViLexNorm Dev, $N{=}1{,}050$)} & \textbf{P} & \textbf{R} & \textbf{Dev F$_{0.5}$} & \textbf{ERR} & \textbf{Slow \%} & \textbf{Lat. P50/P95 (ms)} \\
+\midrule
+BamiBERT v2 + ViT5 v2 ($\tau{=}0.80,\; \tau_{\min}{=}0.50$) & 77.11 & 71.62 & 75.95 & 68.02 & 59.0 & 207.3 / 676.3 \\
+BamiBERT v2 + ViT5 v2 ($\tau{=}0.85,\; \tau_{\min}{=}0.55$) & 77.09 & 71.90 & 75.99 & 68.31 & 60.2 & 214.2 / 693.9 \\
+\textbf{BamiBERT v2 + ViT5 v2 ($\tau{=}0.90,\; \tau_{\min}{=}0.65$)} & \textbf{77.17} & 73.19 & \textbf{76.34} & 69.72 & 65.6 & 231.5 / 717.4 \\
+BamiBERT v2 + ViT5 v2 ($\tau{=}0.94,\; \tau_{\min}{=}0.72$) & 76.66 & 74.26 & 76.17 & 70.71 & 78.0 & 257.0 / 732.6 \\
+\midrule
+BamiBERT v2 + Qwen3-0.6B v2 ($\tau{=}0.85,\; \tau_{\min}{=}0.55$) & 79.01 & 72.63 & 77.65 & 69.30 & 60.2 & 332.4 / 821.4 \\
+\textbf{BamiBERT v2 + Qwen3-0.6B v2 ($\tau{=}0.90,\; \tau_{\min}{=}0.65$)} & \textbf{79.49} & 73.92 & \textbf{78.31} & 70.96 & 65.6 & 347.5 / 834.0 \\
+BamiBERT v2 + Qwen3-0.6B v2 ($\tau{=}0.94,\; \tau_{\min}{=}0.72$) & 79.10 & 75.15 & 78.28 & 72.41 & 78.0 & 384.6 / 848.8 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% -----------------------------------------------------------------------------
+% Table 5: Control Token Controllability (PP 6) & Lossless PLD Speedup (PP 4)
+% -----------------------------------------------------------------------------
+\begin{table}[t]
+\centering
+\caption{Style Control Token (\texttt{<casual>} vs.\ \texttt{<formal>}) controllability across all three v2 Stage 2 models ($N{=}267/400$) and lossless Prompt Lookup Decoding (PLD) speedup on ViLexNorm Test ($N{=}1{,}045$).}
+\label{tab:control_pld}
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model / Control Token} & \textbf{P} & \textbf{R} & \textbf{F$_{0.5}$} & \textbf{ERR} & \textbf{Teencode Kept} \\
+\midrule
+ViT5 v2 \texttt{<casual>} & 71.22 & 73.26 & 71.62 & 78.49 & \textbf{95.3\%} (246/258) \\
+ViT5 v2 \texttt{<formal>} & 67.09 & 68.61 & 67.39 & 74.71 & \textbf{2.3\%} (10/435) \\
+Qwen3-0.6B v2 \texttt{<casual>} & 69.62 & 69.71 & 69.64 & 75.93 & 93.0\% (240/258) \\
+Qwen3-0.6B v2 \texttt{<formal>} & 66.13 & 65.91 & 66.08 & 73.73 & 3.4\% (15/435) \\
+\textbf{Qwen3-1.7B Ep2 \texttt{<casual>}} & \textbf{73.09} & \textbf{72.99} & \textbf{73.07} & \textbf{78.81} & \textbf{95.0\%} (245/258) \\
+\textbf{Qwen3-1.7B Ep2 \texttt{<formal>}} & \textbf{68.67} & \textbf{69.04} & \textbf{68.74} & \textbf{75.27} & \textbf{3.7\%} (16/435) \\
+\midrule
+\textbf{Decoding Strategy (Qwen3-0.6B v2)} & \textbf{F$_{0.5}$} & \textbf{ERR} & \textbf{Exact} & \textbf{P50 (ms)} & \textbf{P95 (ms)} \\
+\midrule
+No PLD & 78.85 & 72.17 & 62.49 & 668.5 & 1,785.5 \\
+\textbf{+ PLD ($n{=}5$, 0.00\% F$_{0.5}$ loss)} & \textbf{78.85} & 72.09 & 62.49 & \textbf{391.7 (1.71$\times$)} & \textbf{788.1 (2.27$\times$)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% -----------------------------------------------------------------------------
+% Table 6: 14-Error-Type Stress Test (Stress14, N = 700, 50/category)
+% -----------------------------------------------------------------------------
+\begin{table*}[t]
+\centering
+\caption{Per-category F$_{0.5}$ (\%) on the held-out 14-error diagnostic benchmark \textbf{Stress14} ($N = 700$, 50 sentences/category). Highlights architectural complementarity: Vietnamese-pretrained \texttt{ViT5-base v2} excels on missing diacritics and regional onset, whereas multilingual \texttt{Qwen3-1.7B Ep2} reaches \textbf{100.00\%} on IME-mangled English and clean code-switching and leads overall at \textbf{85.13\% F$_{0.5}$}.}
+\label{tab:stress14}
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Error Category ($N{=}50$ each)} & \textbf{ViT5-base v2} & \textbf{Qwen3-0.6B v2} & \textbf{Qwen3-1.7B Ep1} & \textbf{Qwen3-1.7B Ep2} \\
+\midrule
+01. Raw Telex (\textit{cais nayf}) & 85.67 & \textbf{89.68} & 83.19 & 84.31 \\
+02. QWERTY Substitution (\textit{bod $\rightarrow$ bò}) & 82.99 & \textbf{84.01} & 81.91 & 81.22 \\
+03. Adjacent Transposition (\textit{hcoj $\rightarrow$ học}) & 85.50 & 93.33 & \textbf{95.02} & 91.93 \\
+04. Dropped Modifier / Final Char & 81.78 & 73.39 & 79.76 & \textbf{82.21} \\
+05. Stuck Key / Insertion (\textit{tuyệệệt}) & 86.42 & 87.14 & \textbf{92.55} & 92.27 \\
+06. IME-Mangled English (\textit{ưeb, côde, fĩ}) & 70.62 & 95.95 & 96.99 & \textbf{100.00} \\
+07. Missing Diacritics (full/partial) & \textbf{75.62} & 72.94 & 70.77 & 75.41 \\
+08. Tone Confusion (\textit{hỏi / ngã}) & 87.18 & 83.33 & 84.25 & \textbf{87.94} \\
+09. Regional Onset (\textit{s/x, tr/ch, l/n}) & \textbf{83.53} & 78.89 & 75.45 & 76.57 \\
+10. Regional Rhyme / Coda (\textit{n/ng, t/c}) & 80.68 & \textbf{84.23} & 80.46 & 83.89 \\
+11. Glued Words (\textit{Hiếnpháp}) & 80.65 & 80.00 & 80.39 & \textbf{81.75} \\
+12. Split Words (\textit{sinh v iên}) & 79.79 & 82.71 & \textbf{89.69} & 87.04 \\
+13. Hybrid Compound Teencode (\textit{sv đh}) & 90.19 & 90.00 & \textbf{98.59} & 97.60 \\
+14. Clean Code-Switching (Over-Corr trap) & \textbf{100.00} & \textbf{100.00} & \textbf{100.00} & \textbf{100.00} \\
+\midrule
+\textbf{Overall (ALL 14, $N{=}700$)} & 82.06 & 83.48 & 83.81 & \textbf{85.13} \\
+\textbf{Overall Exact Match / Over-Corr $\downarrow$} & 71.86 / 1.04 & 73.14 / 0.87 & 72.29 / \textbf{0.54} & \textbf{76.29} / 0.67 \\
+\midrule
+\multicolumn{5}{l}{\footnotesize \textit{Cascade Reference ($\tau{=}0.90$, 45.6\% slow):} BamiBERT v2 + Qwen3-1.7B Ep2 = \textbf{82.47\% F$_{0.5}$} (0.57\% OC, \textbf{33.1\,ms} P50).} \\
+\bottomrule
+\end{tabular}
+\end{table*}

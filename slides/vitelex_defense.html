@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ViTelex-SLM v2 — Research Defense Presentation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Lora:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <style>
+    /* ===========================================
+       THEME TOKENS (SWISS EDITORIAL MONOGRAPH)
+       =========================================== */
+    :root {
+      --stage-bg: #1C1B19;
+      --slide-bg: #FAF8F4;
+      --paper-alt: #F2EFE8;
+      --ink: #141413;
+      --ink-muted: #57534E;
+      --ink-soft: #78716C;
+      --rule: #D6D3CD;
+      --rule-light: #E7E4DC;
+
+      --crimson: #991B1B;
+      --crimson-bg: #FDECEB;
+      --green: #166534;
+      --green-bg: #E6F4EA;
+      --cobalt: #1D4ED8;
+      --cobalt-bg: #EFF6FF;
+      --amber: #9A3412;
+      --amber-bg: #FEF3C7;
+
+      --serif: "Lora", Georgia, serif;
+      --sans: "Be Vietnam Pro", sans-serif;
+      --mono: "JetBrains Mono", monospace;
+      --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --duration-normal: 0.55s;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    /* ===========================================
+       FIXED 16:9 STAGE: MANDATORY BASE STYLES
+       =========================================== */
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--stage-bg, #000);
+      font-family: var(--sans);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .deck-viewport {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: var(--stage-bg, #000);
+    }
+
+    .deck-stage {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      transform-origin: 0 0;
+      background: var(--slide-bg, #fff);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      display: block;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      background: var(--slide-bg, #fff);
+      padding: 68px 96px 64px;
+    }
+
+    .slide.active,
+    .slide.visible {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      z-index: 1;
+    }
+
+    img, video, canvas, svg {
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    .deck-controls {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(20, 20, 19, 0.86);
+      color: #FAF8F4;
+      font-family: var(--mono);
+      font-size: 13px;
+      backdrop-filter: blur(8px);
+    }
+    .deck-controls button {
+      border: 0;
+      background: transparent;
+      color: #FAF8F4;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+    .deck-controls button:hover { background: rgba(255, 255, 255, 0.14); }
+    .progress-track {
+      width: 120px;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: #FAF8F4;
+      width: 10%;
+      transition: width 240ms var(--ease-out-expo);
+    }
+
+    /* Inline edit hotzone (JS-driven, no CSS ~ sibling trick) */
+    .edit-hotzone {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 90px;
+      height: 90px;
+      z-index: 10000;
+      cursor: pointer;
+    }
+    .edit-toggle {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      z-index: 10001;
+      opacity: 0;
+      pointer-events: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--ink);
+      background: var(--slide-bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 220ms ease;
+    }
+    .edit-toggle.show,
+    .edit-toggle.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .edit-toggle.active {
+      background: var(--crimson);
+      color: #fff;
+      border-color: var(--crimson);
+    }
+
+    @media print {
+      html, body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+      }
+      .deck-viewport { position: static; overflow: visible; background: #fff; }
+      .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; }
+      .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+      }
+      .slide:last-child { break-after: auto; page-break-after: auto; }
+      .deck-controls, .edit-hotzone, .edit-toggle { display: none !important; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+      }
+    }
+
+    /* ===========================================
+       SWISS EDITORIAL SLIDE CHROME & TYPOGRAPHY
+       =========================================== */
+    .slide-inner {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .slide-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-bottom: 18px;
+      border-bottom: 2.5px solid var(--ink);
+      margin-bottom: 36px;
+      flex-shrink: 0;
+    }
+    .slide-head h2 {
+      font-family: var(--serif);
+      font-size: 46px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.12;
+      color: var(--ink);
+    }
+    .slide-num {
+      font-family: var(--mono);
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .slide-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .slide-foot {
+      margin-top: auto;
+      padding-top: 16px;
+      border-top: 1px solid var(--rule);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 18px;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+    }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .serif { font-family: var(--serif); }
+
+    /* Reveal animation */
+    .reveal {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity var(--duration-normal) var(--ease-out-expo),
+                  transform var(--duration-normal) var(--ease-out-expo);
+    }
+    .slide.visible .reveal { opacity: 1; transform: translateY(0); }
+    .reveal:nth-child(2) { transition-delay: 0.07s; }
+    .reveal:nth-child(3) { transition-delay: 0.14s; }
+    .reveal:nth-child(4) { transition-delay: 0.21s; }
+
+    /* ===========================================
+       SLIDE-SPECIFIC LAYOUTS (1920x1080 FIXED)
+       =========================================== */
+
+    /* Cover Slide */
+    .cover-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 18px;
+      border-bottom: 2px solid var(--ink);
+      font-size: 20px;
+      color: var(--ink-muted);
+    }
+    .cover-main {
+      margin-top: 76px;
+      max-width: 1520px;
+    }
+    .cover-title {
+      font-family: var(--serif);
+      font-size: 82px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      color: var(--ink);
+      margin-bottom: 28px;
+    }
+    .cover-sub {
+      font-size: 32px;
+      line-height: 1.48;
+      color: var(--ink-muted);
+      max-width: 1320px;
+    }
+    .cover-stats {
+      margin-top: 72px;
+      padding-top: 32px;
+      border-top: 1.5px solid var(--rule);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 36px;
+    }
+    .stat-num {
+      font-family: var(--serif);
+      font-size: 56px;
+      font-weight: 700;
+      line-height: 1.05;
+      color: var(--ink);
+    }
+    .stat-num.accent { color: var(--crimson); }
+    .stat-num.ok { color: var(--green); }
+    .stat-label {
+      margin-top: 8px;
+      font-size: 20px;
+      color: var(--ink-muted);
+      line-height: 1.35;
+    }
+
+    /* Two-column Editorial Splits */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 56px;
+      height: 100%;
+    }
+    .col-ruled {
+      padding-right: 48px;
+      border-right: 1px solid var(--rule);
+    }
+
+    .point-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+    .point-list li {
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--rule-light);
+    }
+    .point-list li:last-child { border-bottom: 0; }
+    .point-title {
+      font-size: 26px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--ink);
+    }
+    .point-desc {
+      font-size: 22px;
+      line-height: 1.5;
+      color: var(--ink-muted);
+    }
+
+    /* Redline Example Box */
+    .proof-box {
+      background: #FFFFFF;
+      border: 1.5px solid var(--ink);
+      padding: 28px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .proof-row {
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--rule-light);
+    }
+    .proof-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .proof-tag {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+    .proof-text {
+      font-family: var(--serif);
+      font-size: 26px;
+      line-height: 1.5;
+    }
+    .del-span {
+      color: var(--crimson);
+      background: var(--crimson-bg);
+      text-decoration: line-through;
+      padding: 0 6px;
+    }
+    .ins-span {
+      color: var(--green);
+      background: var(--green-bg);
+      font-weight: 600;
+      padding: 0 6px;
+    }
+
+    /* 6-Method Swiss Grid */
+    .six-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: 32px 40px;
+      height: 100%;
+    }
+    .method-cell {
+      border-top: 2px solid var(--ink);
+      padding-top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .method-id {
+      font-family: var(--mono);
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--crimson);
+    }
+    .method-name {
+      font-family: var(--serif);
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .method-copy {
+      font-size: 20px;
+      line-height: 1.5;
+      color: var(--ink-muted);
+    }
+    .method-eq {
+      margin-top: auto;
+      font-family: var(--mono);
+      font-size: 17px;
+      background: var(--paper-alt);
+      padding: 8px 12px;
+      border-left: 3px solid var(--ink);
+      color: var(--ink);
+    }
+
+    /* Publication Tables on Slides */
+    table.ed-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 21px;
+    }
+    table.ed-table th {
+      text-align: left;
+      padding: 13px 14px;
+      border-top: 2px solid var(--ink);
+      border-bottom: 1.5px solid var(--ink);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    table.ed-table td {
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--rule-light);
+      color: var(--ink);
+    }
+    table.ed-table tr.hi td {
+      background: var(--green-bg);
+      font-weight: 600;
+    }
+    table.ed-table tr.hi-blue td {
+      background: var(--cobalt-bg);
+      font-weight: 600;
+    }
+    table.ed-table th.num, table.ed-table td.num {
+      text-align: right;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Bar Chart for Stress14 */
+    .bar-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px 48px;
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 270px 1fr 90px;
+      align-items: center;
+      gap: 14px;
+      font-size: 19px;
+    }
+    .bar-track {
+      height: 18px;
+      background: var(--paper-alt);
+      border: 1px solid var(--rule);
+      position: relative;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--ink);
+    }
+    .bar-fill.perfect { background: var(--green); }
+    .bar-fill.strong { background: var(--cobalt); }
+    .bar-fill.warn { background: var(--crimson); }
+
+    /* Three-column Proofs */
+    .three-col {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 36px;
+      height: 100%;
+    }
+    .proof-col {
+      border-top: 2.5px solid var(--ink);
+      padding-top: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .big-kpi {
+      font-family: var(--serif);
+      font-size: 62px;
+      font-weight: 700;
+      line-height: 1.05;
+    }
+
+    /* Architecture frame */
+    .arch-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .arch-wrap img {
+      width: 100%;
+      max-height: 760px;
+      object-fit: contain;
+      border: 1px solid var(--rule);
+    }
+
+    /* Demo Steps */
+    .demo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 28px 44px;
+    }
+    .demo-card {
+      background: #FFFFFF;
+      border: 1.5px solid var(--rule);
+      border-top: 3px solid var(--ink);
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .demo-step {
+      font-family: var(--mono);
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--crimson);
+    }
+    .demo-query {
+      font-family: var(--mono);
+      font-size: 20px;
+      background: var(--paper-alt);
+      padding: 10px 14px;
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <div class="edit-hotzone" title="Chỉnh sửa trực tiếp (E)"></div>
+  <button class="edit-toggle" id="editToggle" title="Bật/tắt chế độ sửa văn bản trực tiếp (E)">Sửa slide (E)</button>
+
+  <div class="deck-viewport">
+    <main class="deck-stage" id="deckStage">
+
+      <!-- ================================================================
+           SLIDE 1: COVER
+           ================================================================ -->
+      <section class="slide active visible">
+        <div class="slide-inner">
+          <div class="cover-top">
+            <span>Faculty of Information Technology · VNUHCM – University of Science (FIT-HCMUS)</span>
+            <span class="mono">ViTelex-SLM v2.0 · 2026</span>
+          </div>
+
+          <div class="cover-main reveal">
+            <h1 class="cover-title">ViTelex-SLM</h1>
+            <p class="cover-sub">
+              Kiến trúc hai tầng theo ngữ cảnh cho bài toán khôi phục lỗi gõ Telex/QWERTY
+              và chuẩn hóa văn bản tiếng Việt thời gian thực
+            </p>
+            <p style="margin-top:26px;font-size:23px;color:var(--ink);">
+              <strong>Nhóm thực hiện:</strong> [Author Name 1], [Author Name 2], [Author Name 3] &nbsp;·&nbsp;
+              <span style="color:var(--ink-muted);">Mã nguồn mở: github.com/pnthuc/vitelex-slm</span>
+            </p>
+          </div>
+
+          <div class="cover-stats reveal">
+            <div>
+              <div class="stat-num ok">81.62%</div>
+              <div class="stat-label">F0.5 trên tập mù <strong>VSEC</strong> (9.341 câu)<br/>+12,59% so với Qwen-27B</div>
+            </div>
+            <div>
+              <div class="stat-num">48.8 ms</div>
+              <div class="stat-label">Độ trễ trung vị <strong>Cascade 2 tầng</strong><br/>Nhanh hơn 38× so với Qwen-27B</div>
+            </div>
+            <div>
+              <div class="stat-num accent">85.13%</div>
+              <div class="stat-label">F0.5 trên <strong>14 nhóm lỗi</strong> (Stress14)<br/>100% Exact UniKey ăn tiếng Anh</div>
+            </div>
+            <div>
+              <div class="stat-num">0.09%</div>
+              <div class="stat-label">Tỷ lệ sửa quá tay (<strong>Over-Corr</strong>)<br/>0% rò rỉ trên 11.436 câu eval</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 2: PROBLEM & MOTIVATION
+           ================================================================ -->
+      <section class="slide">
+        <div class="slide-inner">
+          <header class="slide-head">
+            <h2>Vấn đề thực tế: Tại sao LLM lớn vẫn thất bại khi gõ tiếng Việt?</h2>
+            <span class="slide-num">02 / 10</span>
+          </header>
+
+          <div class="slide-body">
+            <div class="two-col">
+              <div class="col-ruled reveal">
+                <ul class="point-list">
+                  <li>
+                    <div class="point-title">1. Vật lý bộ gõ Telex &amp; 14 dạng lỗi đặc thù</div>
+                    <div class="point-desc">Quên bật Telex (<code>dduowcj</code>), trượt phím QWERTY 2D (<code>bod → bò</code>), UniKey ăn nhầm tiếng Anh (<code>ưeb</code>, <code>côde</code>, <code>fĩ</code>), dính/tách từ (<code>Hiếnpháp</code>, <code>v iên</code>).</div>
+                  </li>
+                  <li>
+                    <div class="point-title">2. Bệnh "sửa quá tay" (Over-Correction) của LLM</div>
+                    <div class="point-desc">LLM zero-shot liên tục phá tiếng Anh code-switching, tự thêm dấu câu hoặc dịch sai nghĩa từ lóng (Over-Corr 7,05%–12,85% trên ViLexNorm).</div>
+                  </li>
+                  <li>
+                    <div class="point-title">3. Đánh đổi Tốc độ vs. Độ chính xác &amp; Phong cách</div>
+                    <div class="point-desc">Seq2Seq / LLM mất 300–5.000 ms/câu (quá chậm khi đang gõ), đồng thời không cho phép tách bạch chế độ <code>&lt;casual&gt;</code> (giữ slang) và <code>&lt;formal&gt;</code>.</div>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="reveal" style="display:flex;flex-direction:column;justify-content:center;gap:22px;">
+                <div class="proof-box">
+                  <div class="proof-row">
+                    <div class="proof-tag">ĐẦU VÀO THỰC TẾ (BLIND VILEXNORM TEST)</div>
+                    <div class="proof-text">các founder có nhận fb <span class="del-span">ko</span></div>
+                  </div>
+                  <div class="proof-row">
+                    <div class="proof-tag" style="color:var(--crimson);">GPT-6-LUNA (5.152 ms · API) — BỊA NGHĨA</div>
+                    <div class="proof-text">Các founder có nhận <span class="del-span">feedback</span> không?</div>
+                  </div>
+                  <div class="proof-row">
+                    <div class="proof-tag" style="color:var(--amber);">QWEN-27B (907 ms · API) — SỬA QUÁ TAY</div>
+                    <div class="proof-text"><span class="del-span">Các</span> founder có nhận <span class="del-span">Facebook</span> không<span class="del-span">?</span></div>
+                  </div>
+                  <div class="proof-row">
+                    <div class="proof-tag" style="color:var(--green);">VITELEX-SLM (28 ms · 100% OFFLINE CPU) — KHỚP 100%</div>
+                    <div class="proof-text">các founder có nhận fb <span class="ins-span">không</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <footer class="slide-foot">
+            <span>ViTelex-SLM · Motivation</span>
+            <span>Mục tiêu: Sub-50 ms P50 · 0% API · An toàn code-switching</span>
+          </footer>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 3: ARCHITECTURE V2 DIAGRAM
+           ================================================================ -->
+      <section class="slide">
+        <div class="slide-inner">
+          <header class="slide-head">
+            <h2>Kiến trúc tổng thể ViTelex-SLM v2 (6 phương pháp hợp nhất)</h2>
+            <span class="slide-num">03 / 10</span>
+          </header>
+
+          <div class="slide-body reveal">
+            <div class="arch-wrap">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 560" style="width:100%;max-height:760px;border:1px solid var(--rule);" role="img" aria-label="ViTelex-SLM v2 Two-Stage Cascade Architecture">
+                <defs>
+                  <style>
+                    .s-bg { fill: #FAF8F4; }
+                    .s-box { fill: #FFFFFF; stroke: #141413; stroke-width: 1.5; }
+                    .s-fast { fill: #EFF6FF; stroke: #1D4ED8; stroke-width: 1.8; }
+                    .s-slow { fill: #FEF2F2; stroke: #991B1B; stroke-width: 1.8; }
+                    .s-out { fill: #E6F4EA; stroke: #166534; stroke-width: 1.8; }
+                    .s-train { fill: #F2EFE8; stroke: #57534E; stroke-width: 1.4; stroke-dasharray: 6 4; }
+                    .s-dia { fill: #FFFBEB; stroke: #9A3412; stroke-width: 1.8; }
+                    .s-title { font-family: "Be Vietnam Pro", sans-serif; font-size: 15px; font-weight: 700; fill: #141413; }
+                    .s-sub { font-family: "Be Vietnam Pro", sans-serif; font-size: 12px; fill: #44403C; }
+                    .s-mono { font-family: "JetBrains Mono", monospace; font-size: 11.5px; fill: #1D4ED8; font-weight: 600; }
+                    .s-mslow { font-family: "JetBrains Mono", monospace; font-size: 11.5px; fill: #991B1B; font-weight: 600; }
+                    .s-mok { font-family: "JetBrains Mono", monospace; font-size: 11.5px; fill: #166534; font-weight: 600; }
+                    .s-tag { font-family: "JetBrains Mono", monospace; font-size: 10.5px; fill: #57534E; font-weight: 600; }
+                    .s-arr { stroke: #141413; stroke-width: 1.6; fill: none; marker-end: url(#sa); }
+                    .s-af { stroke: #166534; stroke-width: 1.8; fill: none; marker-end: url(#sa-ok); }
+                    .s-as { stroke: #991B1B; stroke-width: 1.8; fill: none; marker-end: url(#sa-s); }
+                    .s-ad { stroke: #57534E; stroke-width: 1.4; stroke-dasharray: 5 4; fill: none; marker-end: url(#sa-g); }
+                  </style>
+                  <marker id="sa" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#141413"/></marker>
+                  <marker id="sa-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#166534"/></marker>
+                  <marker id="sa-s" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#991B1B"/></marker>
+                  <marker id="sa-g" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#57534E"/></marker>
+                </defs>
+                <rect class="s-bg" width="1120" height="560" rx="8"/>
+                <text class="s-tag" x="28" y="28">ONLINE TWO-STAGE INFERENCE PIPELINE (100% OFFLINE · ZERO EXTERNAL API)</text>
+                <rect class="s-box" x="26" y="48" width="166" height="96" rx="6"/>
+                <text class="s-title" x="109" y="75" text-anchor="middle" style="font-size:14.5px;">Raw User Input</text>
+                <text class="s-sub" x="109" y="96" text-anchor="middle" style="font-size:11.5px;">Telex / QWERTY / Slang</text>
+                <text class="s-mono" x="109" y="122" text-anchor="middle" style="font-size:11px;">&lt;casual&gt;|&lt;formal&gt; (PP6)</text>
+                <rect class="s-box" x="218" y="48" width="212" height="96" rx="6"/>
+                <text class="s-title" x="324" y="73" text-anchor="middle" style="font-size:14.5px;">Stage 0 &amp; Noisy Channel</text>
+                <text class="s-sub" x="324" y="93" text-anchor="middle" style="font-size:11.5px;">Span Guard (URL, code, EN)</text>
+                <text class="s-sub" x="324" y="111" text-anchor="middle" style="font-size:11.5px;">Reverse-Telex + 2D QWERTY</text>
+                <text class="s-mono" x="324" y="131" text-anchor="middle" style="font-size:11px;">&lt; 1 ms candidate gen (PP1)</text>
+                <rect class="s-fast" x="456" y="42" width="256" height="108" rx="6"/>
+                <text class="s-title" x="584" y="67" text-anchor="middle" style="font-size:14.5px;">Stage 1 · Fast Path (PP2 + PP3)</text>
+                <text class="s-sub" x="584" y="87" text-anchor="middle" style="font-size:11.5px;">Soft-Masked BamiBERT v2 / ViSoBERT v2</text>
+                <text class="s-sub" x="584" y="105" text-anchor="middle" style="font-size:11.5px;">BiGRU Detector p_i → Soft-Masking e'_i</text>
+                <text class="s-sub" x="584" y="123" text-anchor="middle" style="font-size:11.5px;">1-Pass Encoder + Confidence Gate</text>
+                <text class="s-mono" x="584" y="141" text-anchor="middle" style="font-size:11px;">ONNX INT8 CPU · 15–34 ms</text>
+                <polygon class="s-dia" points="824,42 908,96 824,150 740,96"/>
+                <text class="s-title" x="824" y="86" text-anchor="middle" style="font-size:12.5px;">Confidence</text>
+                <text class="s-title" x="824" y="103" text-anchor="middle" style="font-size:12.5px;">Router</text>
+                <text class="s-tag" x="824" y="120" text-anchor="middle" style="font-size:10px;">τ = 0.90</text>
+                <rect class="s-out" x="984" y="216" width="110" height="122" rx="6"/>
+                <text class="s-title" x="1039" y="254" text-anchor="middle" style="font-size:14.5px;">Restored</text>
+                <text class="s-title" x="1039" y="274" text-anchor="middle" style="font-size:14.5px;">Text</text>
+                <text class="s-mok" x="1039" y="298" text-anchor="middle" style="font-size:11px;">VSEC 81.6%</text>
+                <text class="s-mok" x="1039" y="317" text-anchor="middle" style="font-size:11px;">OC 0.09–0.13%</text>
+                <rect class="s-slow" x="456" y="214" width="488" height="126" rx="6"/>
+                <text class="s-title" x="700" y="241" text-anchor="middle" style="font-size:14.5px;">Stage 2 · Slow Path SLM (PP4 + PP6)</text>
+                <text class="s-sub" x="700" y="262" text-anchor="middle" style="font-size:11.5px;">ViT5-base LoRA v2 (220M) · Qwen3-0.6B v2 (+PLD)</text>
+                <text class="s-sub" x="700" y="281" text-anchor="middle" style="font-size:11.5px;">Qwen3-1.7B LoRA v2 Ep2 (+PLD, eval_loss = 0.1473)</text>
+                <text class="s-sub" x="700" y="300" text-anchor="middle" style="font-size:11.5px;">Handles glue/split, stuck keys, IME-EN (100% Exact), hard slang</text>
+                <text class="s-mslow" x="700" y="323" text-anchor="middle" style="font-size:11px;">PLD: 1.71× P50 / 2.27× P95 (0% F0.5 drop) + Guard</text>
+                <rect class="s-train" x="26" y="392" width="1068" height="140" rx="6"/>
+                <text class="s-tag" x="46" y="416">OFFLINE TRAINING &amp; DISTILLATION PIPELINE (PP5 · 0% OVERLAP WITH 11,436 BLIND EVAL ROWS)</text>
+                <rect class="s-box" x="46" y="432" width="286" height="82" rx="5"/>
+                <text class="s-title" x="189" y="456" text-anchor="middle" style="font-size:13.5px;">4-Domain Clean Corpus (51,053)</text>
+                <text class="s-sub" x="189" y="476" text-anchor="middle" style="font-size:11.5px;">ViLexNorm · ViCTSD/ViHSD · UIT-VSFC</text>
+                <text class="s-sub" x="189" y="494" text-anchor="middle" style="font-size:11.5px;">FineWeb-2 (vie_Latn) · VI–EN Chat</text>
+                <rect class="s-box" x="370" y="432" width="322" height="82" rx="5"/>
+                <text class="s-title" x="531" y="456" text-anchor="middle" style="font-size:13.5px;">Dual-Mode Distillation + 14-Error Noise</text>
+                <text class="s-sub" x="531" y="476" text-anchor="middle" style="font-size:11.5px;">Teacher Qwen-27B (&lt;casual&gt; + &lt;formal&gt;)</text>
+                <text class="s-sub" x="531" y="494" text-anchor="middle" style="font-size:11.5px;">3-Stage Leakage Filter (Exact / ASCII / 4-gram)</text>
+                <rect class="s-box" x="730" y="432" width="344" height="82" rx="5"/>
+                <text class="s-title" x="902" y="456" text-anchor="middle" style="font-size:13.5px;">Final Leak-Free Training Splits (v2)</text>
+                <text class="s-sub" x="902" y="476" text-anchor="middle" style="font-size:11.5px;">Stage 1: 51,051 train (dynamic noise) → ONNX INT8</text>
+                <text class="s-sub" x="902" y="494" text-anchor="middle" style="font-size:11.5px;">Stage 2 v2: 141,646 train · Stress14: 700 held-out</text>
+                <path class="s-arr" d="M 192 96 L 216 96"/>
+                <path class="s-arr" d="M 430 96 L 454 96"/>
+                <path class="s-arr" d="M 712 96 L 738 96"/>
+                <path class="s-af" d="M 908 96 L 1039 96 L 1039 214"/>
+                <text class="s-mok" x="920" y="84" text-anchor="start" style="font-size:11px;">Conf ≥ τ (55.7% VSEC)</text>
+                <text class="s-mok" x="920" y="114" text-anchor="start" style="font-size:11px;">Fast Path · ~49 ms</text>
+                <path class="s-as" d="M 824 150 L 824 212"/>
+                <text class="s-mslow" x="814" y="177" text-anchor="end" style="font-size:11px;">Conf &lt; 0.90 / min &lt; 0.65</text>
+                <text class="s-mslow" x="814" y="194" text-anchor="end" style="font-size:11px;">Slow Path (44.3% VSEC)</text>
+                <path class="s-as" d="M 944 277 L 982 277"/>
+                <path class="s-arr" d="M 332 473 L 368 473"/>
+                <path class="s-arr" d="M 692 473 L 728 473"/>
+                <path class="s-ad" d="M 392 392 L 392 178 L 584 178 L 584 152"/>
+                <path class="s-ad" d="M 700 392 L 700 342"/>
+                <text class="s-tag" x="402" y="366">Dynamic Noise + ONNX INT8</text>
+                <text class="s-tag" x="710" y="368">LoRA + Control Tokens</text>
+              </svg>
+            </div>
+          </div>
+
+          <footer class="slide-foot">
+            <span>Fast Path ONNX INT8 CPU xử lý 55,7% câu VSEC ngay tại Tầng 1 (~15–34 ms)</span>
+            <span>Slow Path LoRA (+PLD) chỉ kích hoạt khi độ tự tin &lt; τ = 0,90</span>
+          </footer>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 4: THE SIX METHODS
+           ================================================================ -->
+      <section class="slide">
+        <div class="slide-inner">
+          <header class="slide-head">
+            <h2>Sáu cơ chế cốt lõi được hiện thực hóa trọn vẹn</h2>
+            <span class="slide-num">04 / 10</span>
+          </header>
+
+          <div class="slide-body">
+            <div class="six-grid reveal">
+              <div class="method-cell">
+                <span class="method-id">PP 1 · NOISY CHANNEL</span>
+                <div class="method-name">Reverse-Telex &amp; QWERTY 2D</div>
+                <div class="method-copy">Phân rã ngược âm tiết Việt về chuỗi phím Telex, tính khoảng cách Euclid trên tọa độ phím QWERTY kèm Span Guard bảo vệ URL/code/tiếng Anh.</div>
+                <div class="method-eq">argmax [α log P_LM + β log P_err(x|y)]</div>
+              </div>
+
+              <div class="method-cell">
+                <span class="method-id">PP 2 · DETECTOR–CORRECTOR</span>
+                <div class="method-name">Soft-Masked BERT thật</div>
+                <div class="method-copy">Mạng BiGRU dự đoán xác suất lỗi p_i cho từng token, trộn mềm embedding với [MASK] để từ đúng (p_i ≈ 0) hầu như không bao giờ bị sửa bậy.</div>
+                <div class="method-eq">e'_i = p_i · e_[MASK] + (1 - p_i) · e_i</div>
+              </div>
+
+              <div class="method-cell">
+                <span class="method-id">PP 3 · 1-PASS QUANTIZED</span>
+                <div class="method-name">Fast Path ONNX INT8 CPU</div>
+                <div class="method-copy">Dự đoán song song toàn câu trong 1 lượt trên BamiBERT v2 &amp; ViSoBERT v2 lượng tử INT8 (148–168 MB) kèm Confidence Gate chặn sửa nhầm.</div>
+                <div class="method-eq">15.3 ms (ViLexNorm) · 34.2 ms (VSEC)</div>
+              </div>
+
+              <div class="method-cell">
+                <span class="method-id">PP 4 · SPECULATIVE SLOW PATH</span>
+                <div class="method-name">LoRA SLM + Prompt Lookup</div>
+                <div class="method-copy">Mượn trực tiếp n-gram (n=5) từ câu gốc làm draft token và kiểm duyệt song song — tăng tốc giải mã tham lam không hề suy hao độ chính xác.</div>
+                <div class="method-eq">1.71× P50 · 2.27× P95 · 0.00% F0.5 drop</div>
+              </div>
+
+              <div class="method-cell">
+                <span class="method-id">PP 5 · LEAK-FREE DISTILLATION</span>
+                <div class="method-name">Chưng cất 4 miền + 14 lỗi</div>
+                <div class="method-copy">Chưng cất song chế độ từ Qwen-27B kết hợp sinh nhiễu cân bằng 14 nhóm lỗi thực tế; lọc rò rỉ 3 tầng chống trùng hoàn toàn tập eval.</div>
+                <div class="method-eq">141,646 train · 0% overlap (11,436 eval)</div>
+              </div>
+
+              <div class="method-cell">
+                <span class="method-id">PP 6 · STYLE CONTROL</span>
+                <div class="method-name">Control Tokens một mô hình</div>
+                <div class="method-copy">Chỉ bằng 1 tiền tố &lt;casual&gt; hoặc &lt;formal&gt;, cùng một mô hình LoRA tách biệt hoàn toàn giữa giữ nguyên slang và chuẩn hóa trang trọng.</div>
+                <div class="method-eq">95.3% giữ slang vs 2.3% (chênh 93.0 pp)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 5: DATASET & 14-ERROR TAXONOMY
+           ================================================================ -->
+      <section class="slide">
+        <div class="slide-inner">
+          <header class="slide-head">
+            <h2>Dữ liệu 4 miền sạch rò rỉ (0%) &amp; Bộ 14 nhóm lỗi thực tế</h2>
+            <span class="slide-num">05 / 10</span>
+          </header>
+
+          <div class="slide-body">
+            <div class="two-col">
+              <div class="col-ruled reveal">
+                <table class="ed-table">
+                  <thead>
+                    <tr>
+                      <th>Miền dữ liệu gốc</th>
+                      <th>Nguồn</th>
+                      <th class="num">Câu sạch</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>1A. MXH chuẩn vàng</td><td>ViLexNorm train</td><td class="num">8,259</td></tr>
+                    <tr><td>1B. MXH chưng cất</td><td>ViCTSD + ViHSD → Qwen-27B</td><td class="num">4,223</td></tr>
+                    <tr><td>2. Giáo dục / ĐH</td><td>UIT-VSFC (train + valid)</td><td class="num">11,201</td></tr>
+                    <tr><td>3. Báo chí / Web</td><td>FineWeb-2 (vie_Latn)</td><td class="num">24,929</td></tr>
+                    <tr><td>4. Song ngữ Việt–Anh</td><td>Qwen-27B (20 chủ đề)</td><td class="num">2,441</td></tr>
+                    <tr class="hi"><td><strong>Tổng cơ sở (v1)</strong></td><td>Lọc rò rỉ 3 tầng (0% eval)</td><td class="num"><strong>51,053</strong></td></tr>
+                    <tr class="hi-blue"><td><strong>Mở rộng v2 (14 lỗi)</strong></td><td>Stage 2 v2 train / dev</td><td class="num"><strong>141,646</strong></td></tr>
+                  </tbody>
+                </table>
+                <p style="margin-top:18px;font-size:19px;color:var(--ink-muted);line-height:1.5;">
+                  <strong>Kiểm soát chống rò rỉ 3 tầng:</strong> loại mọi câu khớp chính xác, khớp không dấu và trùng 4-gram Jaccard ≥ 0,50 với 11.436 câu benchmark mù (ViLexNorm Dev/Test + VSEC Test).
+                </p>
+              </div>
+
+              <div class="reveal" style="display:flex;flex-direction:column;gap:18px;">
+                <div style="font-family:var(--serif);font-size:28px;font-weight:700;">5 nhóm lỗi lớn — 14 dạng lỗi (Stress14 · N=700)</div>
+                <ul class="point-list" style="gap:16px;">
+                  <li style="padding-bottom:14px;">
+                    <div class="point-title" style="font-size:22px;">Bộ gõ Telex &amp; Phím QWERTY (#01–#06)</div>
+                    <div class="point-desc" style="font-size:19px;">Raw Telex, trượt phím, đảo 2 phím, rớt dấu/chữ cuối, kẹt phím (<code>tuyệệệt</code>), <strong>UniKey ăn tiếng Anh</strong> (<code>ưeb</code>, <code>côde</code>, <code>fĩ</code>).</div>
+                  </li>
+                  <li style="padding-bottom:14px;">
+                    <div class="point-title" style="font-size:22px;">Dấu &amp; Chính tả vùng miền (#07–#10)</div>
+                    <div class="point-desc" style="font-size:19px;">Mất dấu toàn/một phần, nhầm hỏi/ngã, phụ âm đầu (s/x, tr/ch, l/n), nhầm vần/âm cuối (n/ng, t/c).</div>
+                  </li>
+                  <li style="padding-bottom:14px;">
+                    <div class="point-title" style="font-size:22px;">Ranh giới từ &amp; Song ngữ MXH (#11–#14)</div>
+                    <div class="point-desc" style="font-size:19px;">Dính từ (<code>Hiếnpháp</code>), tách nhầm (<code>v iên</code>), teencode ghép lai (<code>sv đh</code>), và bẫy <strong>câu sạch code-switching</strong> (Over-Corr = 0%).</div>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 6: MAIN BLIND BENCHMARK RESULTS
+           ================================================================ -->
+      <section class="slide">
+        <div class="slide-inner">
+          <header class="slide-head">
+            <h2>Kết quả chính trên 2 tập Blind Test công khai (VSEC &amp; ViLexNorm)</h2>
+            <span class="slide-num">06 / 10</span>
+          </header>
+
+          <div class="slide-body reveal" style="gap:24px;">
+            <table class="ed-table">
+              <thead>
+                <tr>
+                  <th>Hệ thống</th>
+                  <th class="num">ViLexNorm F0.5</th>
+                  <th class="num">ViLexNorm Exact</th>
+                  <th class="num">VSEC F0.5</th>
+                  <th class="num">VSEC ERR</th>
+                  <th class="num">VSEC OC ↓</th>
+                  <th class="num">VSEC P50</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>nrl-ai/vn-spell-small</code> (140M GPU)</td><td class="num">22.27%</td><td class="num">9.19%</td><td class="num">68.80%</td><td class="num">42.24%</td><td class="num">0.81%</td><td class="num">314.8 ms</td></tr>
+                <tr><td><code>gpt-6-luna</code> (Zero-shot API)</td><td class="num">38.68%</td><td class="num">9.76%</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">5,152 ms*</td></tr>
+                <tr><td><code>Qwen-27B</code> (Teacher Zero-shot API)</td><td class="num">42.61%</td><td class="num">26.12%</td><td class="num">69.03%</td><td class="num">46.52%</td><td class="num">1.85%</td><td class="num">1,867 ms</td></tr>
+                <tr><td>Stage 1: <code>Soft-Masked BamiBERT v2</code> (CPU)</td><td class="num">71.98%</td><td class="num">44.11%</td><td class="num">71.79%</td><td class="num">43.17%</td><td class="num">0.21%</td><td class="num"><strong>34.2 ms</strong></td></tr>
+                <tr><td>Stage 1: <code>Soft-Masked ViSoBERT v2</code> (CPU)</td><td class="num">74.86%</td><td class="num">47.85%</td><td class="num">51.93%</td><td class="num">21.22%</td><td class="num">0.29%</td><td class="num"><strong>15.3 ms*</strong></td></tr>
+                <tr><td>Stage 2: <code>ViT5-base LoRA v2</code> (220M)</td><td class="num">78.76%</td><td class="num">62.87%</td><td class="num">79.10%</td><td class="num">58.27%</td><td class="num">0.25%</td><td class="num">682.2 ms</td></tr>
+                <tr><td>Stage 2: <code>Qwen3-0.6B LoRA v2</code> (+PLD)</td><td class="num"><strong>78.85%</strong></td><td class="num">62.49%</td><td class="num">75.72%</td><td class="num">51.35%</td><td class="num">0.20%</td><td class="num">571.2 ms</td></tr>
+                <tr class="hi-blue"><td><strong>Cascade: BamiBERT v2 + Qwen3-1.7B Ep2</strong> (τ=0.90)</td><td class="num">77.61%</td><td class="num">59.62%</td><td class="num"><strong>79.97%</strong></td><td class="num">55.21%</td><td class="num"><strong>0.12%</strong></td><td class="num"><strong>48.8 ms</strong></td></tr>
+                <tr class="hi"><td><strong>Stage 2: Qwen3-1.7B LoRA v2 (Ep2, +PLD)</strong></td><td class="num"><strong>78.84%</strong></td><td class="num"><strong>65.36%</strong></td><td class="num"><strong>81.62%</strong></td><td class="num"><strong>61.89%</strong></td><td class="num"><strong>0.13%</strong></td><td class="num">916.2 ms</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <footer class="slide-foot">
+            <span>* Độ trễ trên ViLexNorm Test; Cascade BamiBERT v2 + Qwen3-1.7B Ep1 đạt 80.00% F0.5 / 0.09% OC tại 48.7 ms.</span>
+            <span>Cascade nhanh hơn <strong>18.8×</strong> so với Stage 2 độc lập &amp; <strong>38.3×</strong> so với Qwen-27B</span>
+          </footer>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 7: STRESS14 & ARCHITECTURAL COMPLEMENTARITY
+           ================================================================ -->
+      <section class="slide">
+        <div class="slide-inner">
+          <header class="slide-head">
+            <h2>Stress14 (14 nhóm lỗi · N=700) &amp; Bổ trợ kiến trúc ViT5 vs. Qwen3</h2>
+            <span class="slide-num">07 / 10</span>
+          </header>
+
+          <div class="slide-body reveal" style="gap:28px;">
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:24px;padding-bottom:22px;border-bottom:1.5px solid var(--rule);">
+              <div>
+                <div style="font-size:18px;color:var(--ink-muted);">Stage 1 BamiBERT v2 (23ms)</div>
+                <div class="serif" style="font-size:44px;font-weight:700;">73.80%</div>
+              </div>
+              <div>
+                <div style="font-size:18px;color:var(--ink-muted);">ViT5-base v2 (220M)</div>
+                <div class="serif" style="font-size:44px;font-weight:700;">82.06%</div>
+              </div>
+              <div>
+                <div style="font-size:18px;color:var(--ink-muted);">Cascade BamiBERT+1.7B (33ms)</div>
+                <div class="serif" style="font-size:44px;font-weight:700;color:var(--cobalt);">82.47%</div>
+              </div>
+              <div>
+                <div style="font-size:18px;color:var(--ink-muted);">Qwen3-1.7B Ep2 (+PLD)</div>
+                <div class="serif" style="font-size:44px;font-weight:700;color:var(--green);">85.13%</div>
+              </div>
+            </div>
+
+            <div class="bar-grid">
+              <div class="bar-row"><span>06. UniKey ăn tiếng Anh</span><div class="bar-track"><div class="bar-fill perfect" style="width:100%;"></div></div><span class="mono" style="color:var(--green);font-weight:700;">100.0%</span></div>
+              <div class="bar-row"><span>14. Câu sạch Code-switch</span><div class="bar-track"><div class="bar-fill perfect" style="width:100%;"></div></div><span class="mono" style="color:var(--green);font-weight:700;">100.0%</span></div>
+              <div class="bar-row"><span>13. Teencode ghép lai</span><div class="bar-track"><div class="bar-fill perfect" style="width:97.6%;"></div></div><span class="mono">97.6%</span></div>
+              <div class="bar-row"><span>05. Kẹt phím / dư chữ</span><div class="bar-track"><div class="bar-fill strong" style="width:92.3%;"></div></div><span class="mono">92.3%</span></div>
+              <div class="bar-row"><span>03. Đảo 2 phím liên tiếp</span><div class="bar-track"><div class="bar-fill strong" style="width:91.9%;"></div></div><span class="mono">91.9%</span></div>
+              <div class="bar-row"><span>08. Thanh điệu hỏi/ngã</span><div class="bar-track"><div class="bar-fill strong" style="width:87.9%;"></div></div><span class="mono">87.9%</span></div>
+              <div class="bar-row"><span>12. Tách nhầm 1 từ làm 2</span><div class="bar-track"><div class="bar-fill strong" style="width:87.0%;"></div></div><span class="mono">87.0%</span></div>
+              <div class="bar-row"><span>01. Raw Telex quên bật IME</span><div class="bar-track"><div class="bar-fill" style="width:84.3%;"></div></div><span class="mono">84.3%</span></div>
+              <div class="bar-row"><span>10. Nhầm vần / âm cuối</span><div class="bar-track"><div class="bar-fill" style="width:83.9%;"></div></div><span class="mono">83.9%</span></div>
+              <div class="bar-row"><span>04. Rớt phím dấu / chữ cuối</span><div class="bar-track"><div class="bar-fill" style="width:82.2%;"></div></div><span class="mono">82.2%</span></div>
+              <div class="bar-row"><span>11. Dính từ / thiếu cách</span><div class="bar-track"><div class="bar-fill" style="width:81.8%;"></div></div><span class="mono">81.8%</span></div>
+              <div class="bar-row"><span>02. Trượt phím QWERTY</span><div class="bar-track"><div class="bar-fill" style="width:81.2%;"></div></div><span class="mono">81.2%</span></div>
+              <div class="bar-row"><span>09. Phụ âm vùng miền</span><div class="bar-track"><div class="bar-fill" style="width:76.6%;"></div></div><span class="mono">76.6%*</span></div>
+              <div class="bar-row"><span>07. Mất dấu (Title Case)</span><div class="bar-track"><div class="bar-fill warn" style="width:75.4%;"></div></div><span class="mono">75.4%</span></div>
+            </div>
+          </div>
+
+          <footer class="slide-foot">
+            <span>Biểu đồ theo điểm F0.5 của Qwen3-1.7B Ep2 (+PLD). *Riêng nhóm 09 (phụ âm vùng miền), ViT5-base v2 dẫn đầu với 83,53%.</span>
+            <span>Multilingual Qwen3 vượt +29,4% trên nhóm 06; ViT5 nhanh hơn ~2× trên CPU</span>
+          </footer>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 8: ABLATION, CONTROL TOKENS & LOSSLESS PLD
+           ================================================================ -->
+      <section class="slide">
+        <div class="slide-inner">
+          <header class="slide-head">
+            <h2>Chứng minh định lượng: Ablation, Control Tokens &amp; PLD</h2>
+            <span class="slide-num">08 / 10</span>
+          </header>
+
+          <div class="slide-body">
+            <div class="three-col reveal">
+              <div class="proof-col">
+                <span class="method-id">PP 2 + ROUTER ABLATION</span>
+                <div class="big-kpi" style="color:var(--cobalt);">+4.94%</div>
+                <div class="point-title">Soft-Masked thắng Dual-Head</div>
+                <p class="point-desc">
+                  Trên VSEC, Soft-Masked đạt <strong>70.70%</strong> vs Dual-Head <strong>65.76%</strong>.<br/><br/>
+                  Tắt <strong>Confidence Gate</strong> làm tụt <strong>-3.37% F0.5</strong> và tăng <strong>+59% Over-Corr</strong>.<br/><br/>
+                  Quét ngưỡng trên <strong>ViLexNorm Dev</strong> đạt đỉnh chữ U ngược sạch đẹp tại <code>τ=0.90, min=0.65</code> trên cả ViT5 &amp; Qwen3.
+                </p>
+              </div>
+
+              <div class="proof-col">
+                <span class="method-id">PP 6 · CONTROL TOKENS</span>
+                <div class="big-kpi" style="color:var(--green);">93.0 pp</div>
+                <div class="point-title">Điều khiển phong cách trên 1 model</div>
+                <p class="point-desc">
+                  <strong>ViT5-base v2:</strong><br/>
+                  <code>&lt;casual&gt;</code> giữ <strong>95.3%</strong> teencode (246/258)<br/>
+                  <code>&lt;formal&gt;</code> giữ <strong>2.3%</strong> (mở rộng 97.7%)<br/><br/>
+                  <strong>Qwen3-1.7B Ep2:</strong><br/>
+                  Đạt F0.5 cao nhất cả 2 chế độ (<strong>73.07%</strong> / <strong>68.74%</strong>, độ chênh <strong>91.3 pp</strong>).
+                </p>
+              </div>
+
+              <div class="proof-col">
+                <span class="method-id">PP 4 · LOSSLESS PLD</span>
+                <div class="big-kpi" style="color:var(--crimson);">2.27×</div>
+                <div class="point-title">Tăng tốc P95 với 0.00% suy hao</div>
+                <p class="point-desc">
+                  Trên blind ViLexNorm (<code>Qwen3-0.6B v2</code>):<br/><br/>
+                  <strong>No PLD:</strong> 78.85% F0.5 · 668.5 / 1,785.5 ms<br/>
+                  <strong>+ PLD (n=5):</strong> <strong>78.85% F0.5</strong> · <strong>391.7 / 788.1 ms</strong><br/><br/>
+                  Tăng tốc <strong>1.71× P50</strong> và <strong>2.27× P95</strong>, độ lệch chính xác đúng 0.00%.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <footer class="slide-foot">
+            <span>Phát hiện kiến trúc: PLD hiệu quả mạnh trên decoder-only (Qwen3), ít tác dụng trên encoder–decoder (ViT5).</span>
+            <span>Toàn bộ siêu tham số chọn thuần trên Dev</span>
+          </footer>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 9: OFFLINE SYSTEM & 3-MIN LIVE DEMO
+           ================================================================ -->
+      <section class="slide">
+        <div class="slide-inner">
+          <header class="slide-head">
+            <h2>Hệ thống thực tế 100% Offline: Web Studio &amp; Chrome Extension</h2>
+            <span class="slide-num">09 / 10</span>
+          </header>
+
+          <div class="slide-body reveal" style="gap:28px;">
+            <p style="font-size:23px;color:var(--ink-muted);">
+              Không cần internet hay API key — chạy cục bộ trên CPU tại <code>http://127.0.0.1:8787</code> (Swiss Editorial UI)
+              và sửa trực tiếp trong mọi ô nhập web qua Chrome Extension v2.0.2 (<code>Alt+Q</code> / chuột phải).
+            </p>
+
+            <div class="demo-grid">
+              <div class="demo-card">
+                <span class="demo-step">DEMO 01 · FAST PATH 15 ms &amp; CODE-SWITCHING (CASUAL)</span>
+                <div class="demo-query">hôm nay tui code Python fix bug xog đi an bún bò ko b ơi</div>
+                <div style="font-size:20px;color:var(--green);">→ Bảo toàn <code>Python</code>, <code>fix bug</code>, <code>ko</code>, chỉ sửa <code>xog → xong</code>, <code>an → ăn</code></div>
+              </div>
+
+              <div class="demo-card">
+                <span class="demo-step">DEMO 02 · CONTROL TOKEN SWITCH (CASUAL → FORMAL)</span>
+                <div class="demo-query">e gui a file report_final.pdf qua https://example.com nha, tks a nhiu</div>
+                <div style="font-size:20px;color:var(--green);">→ Chuyển sang <code>em gửi anh ... cảm ơn anh nhiều</code>, giữ nguyên tên file &amp; URL</div>
+              </div>
+
+              <div class="demo-card">
+                <span class="demo-step">DEMO 03 · STAGE 2 SLOW PATH (UNIKEY EN + DÍNH/TÁCH TỪ)</span>
+                <div class="demo-query">Mình mới fĩ bug trên ưeb và đẩy côde, sinh v iên xem lại Hiếnpháp nha.</div>
+                <div style="font-size:20px;color:var(--green);">→ Router chuyển Tầng 2: khôi phục <code>fix</code>, <code>web</code>, <code>code</code>, <code>viên</code>, <code>Hiến pháp</code></div>
+              </div>
+
+              <div class="demo-card">
+                <span class="demo-step">DEMO 04 · STRESS14 NGẪU NHIÊN &amp; EXTENSION TRÊN WEB THẬT</span>
+                <div class="demo-query">Bấm "Thử ngẫu nhiên" (700 câu độc lập) · Alt+Q ngay trên Facebook/Gmail</div>
+                <div style="font-size:20px;color:var(--cobalt);">→ Đối chiếu đáp án chuẩn tức thì ngay trên trang hiệu đính</div>
+              </div>
+            </div>
+          </div>
+
+          <footer class="slide-foot">
+            <span>Khởi động demo: <code>python demo/server.py --port 8787</code></span>
+            <span>Unit test pass 12/12 · Trọng số v2.0.0 công khai trên GitHub Releases</span>
+          </footer>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           SLIDE 10: CONCLUSION & Q&A
+           ================================================================ -->
+      <section class="slide">
+        <div class="slide-inner">
+          <header class="slide-head">
+            <h2>Kết luận, Hạn chế &amp; Hướng phát triển</h2>
+            <span class="slide-num">10 / 10</span>
+          </header>
+
+          <div class="slide-body">
+            <div class="two-col">
+              <div class="col-ruled reveal">
+                <ul class="point-list">
+                  <li>
+                    <div class="point-title">Đóng góp chính</div>
+                    <div class="point-desc">Hợp nhất trọn vẹn 6 phương pháp vào 1 hệ thống 2 tầng offline; vượt <strong>Qwen-27B (+12,59% F0.5)</strong> trên VSEC trong khi nhanh hơn <strong>38×</strong> và giữ Over-Corr ở mức <strong>0,09%–0,13%</strong>.</div>
+                  </li>
+                  <li>
+                    <div class="point-title">Độ phủ thực tế &amp; Tính tái lập</div>
+                    <div class="point-desc">Phủ đủ <strong>14 nhóm lỗi</strong> (85,13% Stress14; 100% UniKey tiếng Anh), 0% rò rỉ dữ liệu eval, mở công khai toàn bộ mã nguồn, bảng LaTeX và 456 MB trọng số v2.0.0.</div>
+                  </li>
+                  <li>
+                    <div class="point-title">Hướng mở rộng (v3)</div>
+                    <div class="point-desc">Bổ sung 5% dữ liệu Title-Case mất dấu (#07), lượng tử INT4/GGUF cho <code>Qwen3-1.7B</code> chạy CPU &lt;300 ms, và mở rộng ngữ cảnh đa câu để khử nhập nhằng đại từ.</div>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="reveal" style="display:flex;flex-direction:column;justify-content:center;gap:28px;padding-left:16px;">
+                <div style="font-family:var(--serif);font-size:66px;font-weight:700;line-height:1.08;">
+                  Cảm ơn Quý Hội đồng.<br/>
+                  <span style="color:var(--crimson);font-size:52px;">Q &amp; A</span>
+                </div>
+                <div style="border-top:2px solid var(--ink);padding-top:22px;display:flex;flex-direction:column;gap:10px;font-size:21px;">
+                  <div><strong>Repository:</strong> <span class="mono">github.com/pnthuc/vitelex-slm</span></div>
+                  <div><strong>Weights v2.0.0:</strong> <span class="mono">.../releases/tag/v2.0.0</span></div>
+                  <div><strong>Paper:</strong> <span class="mono">paper/main.tex</span> (IEEEtran Ready)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Minimal Deck Controls Outside 1920x1080 Stage -->
+  <div class="deck-controls" aria-label="Điều hướng slide">
+    <button type="button" id="btnPrev" aria-label="Slide trước">←</button>
+    <span id="slideCounter">1 / 10</span>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <button type="button" id="btnNext" aria-label="Slide tiếp">→</button>
+    <button type="button" id="btnPrint" title="Xuất PDF (Ctrl+P)">PDF</button>
+  </div>
+
+  <script>
+    /* ===========================================
+       SLIDE PRESENTATION CONTROLLER
+       =========================================== */
+    class SlidePresentation {
+      constructor() {
+        this.slides = Array.from(document.querySelectorAll('.slide'));
+        this.stage = document.getElementById('deckStage');
+        this.counter = document.getElementById('slideCounter');
+        this.progress = document.getElementById('progressFill');
+        this.currentSlide = 0;
+        this.editActive = false;
+
+        this.setupStageScale();
+        this.setupControls();
+        this.setupKeyboardNav();
+        this.setupTouchNav();
+        this.setupInlineEdit();
+        this.showSlide(0);
+      }
+
+      setupStageScale() {
+        const scale = () => {
+          const factor = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+          const x = (window.innerWidth - 1920 * factor) / 2;
+          const y = (window.innerHeight - 1080 * factor) / 2;
+          this.stage.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
+        };
+        scale();
+        window.addEventListener('resize', scale);
+      }
+
+      setupControls() {
+        document.getElementById('btnPrev').addEventListener('click', () => this.showSlide(this.currentSlide - 1));
+        document.getElementById('btnNext').addEventListener('click', () => this.showSlide(this.currentSlide + 1));
+        document.getElementById('btnPrint').addEventListener('click', () => window.print());
+      }
+
+      setupKeyboardNav() {
+        window.addEventListener('keydown', (e) => {
+          if (this.editActive && document.activeElement?.isContentEditable) return;
+          if (['ArrowRight', 'Space', 'PageDown'].includes(e.code)) {
+            e.preventDefault();
+            this.showSlide(this.currentSlide + 1);
+          } else if (['ArrowLeft', 'PageUp'].includes(e.code)) {
+            e.preventDefault();
+            this.showSlide(this.currentSlide - 1);
+          } else if (e.code === 'Home') {
+            e.preventDefault();
+            this.showSlide(0);
+          } else if (e.code === 'End') {
+            e.preventDefault();
+            this.showSlide(this.slides.length - 1);
+          } else if (e.key === 'e' || e.key === 'E') {
+            this.toggleEditMode();
+          }
+        });
+      }
+
+      setupTouchNav() {
+        let startX = 0;
+        window.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+        window.addEventListener('touchend', (e) => {
+          const dx = e.changedTouches[0].clientX - startX;
+          if (Math.abs(dx) > 50) this.showSlide(this.currentSlide + (dx < 0 ? 1 : -1));
+        }, { passive: true });
+      }
+
+      setupInlineEdit() {
+        const hotzone = document.querySelector('.edit-hotzone');
+        const toggle = document.getElementById('editToggle');
+        let hideTimer = null;
+
+        hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimer); toggle.classList.add('show'); });
+        hotzone.addEventListener('mouseleave', () => {
+          hideTimer = setTimeout(() => { if (!this.editActive) toggle.classList.remove('show'); }, 400);
+        });
+        toggle.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+        toggle.addEventListener('mouseleave', () => {
+          hideTimer = setTimeout(() => { if (!this.editActive) toggle.classList.remove('show'); }, 400);
+        });
+        hotzone.addEventListener('click', () => this.toggleEditMode());
+        toggle.addEventListener('click', () => this.toggleEditMode());
+      }
+
+      toggleEditMode() {
+        this.editActive = !this.editActive;
+        const toggle = document.getElementById('editToggle');
+        toggle.classList.toggle('active', this.editActive);
+        toggle.textContent = this.editActive ? 'Đang sửa (E để tắt)' : 'Sửa slide (E)';
+        this.stage.querySelectorAll('h1, h2, p, li, td, .stat-num, .stat-label, .big-kpi').forEach((el) => {
+          el.contentEditable = this.editActive ? 'true' : 'false';
+        });
+      }
+
+      showSlide(index) {
+        this.currentSlide = Math.max(0, Math.min(index, this.slides.length - 1));
+        this.slides.forEach((s, i) => {
+          const on = i === this.currentSlide;
+          s.classList.toggle('active', on);
+          s.classList.toggle('visible', on);
+        });
+        this.counter.textContent = `${this.currentSlide + 1} / ${this.slides.length}`;
+        this.progress.style.width = `${((this.currentSlide + 1) / this.slides.length) * 100}%`;
+      }
+    }
+
+    new SlidePresentation();
+  </script>
+</body>
+</html>

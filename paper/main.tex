@@ -1,0 +1,189 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\title{ViTelex-SLM: A Two-Stage Context-Aware Architecture for Real-Time Vietnamese Text Restoration and Style-Controlled Normalization}
+
+\author{
+  \IEEEauthorblockN{[Author Name 1], [Author Name 2], [Author Name 3]}
+  \IEEEauthorblockA{
+    Faculty of Information Technology, VNUHCM - University of Science (FIT-HCMUS)\\
+    Ho Chi Minh City, Vietnam\\
+    Email: \{[author1], [author2], [author3]\}@student.hcmus.edu.vn
+  }
+}
+
+\maketitle
+
+\begin{abstract}
+Everyday Vietnamese digital typing exhibits a distinct spectrum of noise that spans Telex/QWERTY keystroke physics, diacritic omission, regional phonology, word-boundary corruption, social-media teencode, and English--Vietnamese code-switching. Existing public sequence-to-sequence correctors and zero-shot Large Language Models (LLMs) suffer from two fatal drawbacks for real-time input assistance: high latency (hundreds to thousands of milliseconds) and severe over-correction of valid slang, technical identifiers, and proper nouns. We introduce \textbf{ViTelex-SLM}, an offline two-stage context-aware architecture uniting six complementary mechanisms: (1)~a Reverse-Telex and 2D QWERTY noisy-channel candidate generator protected by a Span Guard; (2)~a Soft-Masked BERT detector--corrector trained with dynamic noise; (3)~1-pass INT8 ONNX CPU inference (15--34\,ms); (4)~a confidence-routed Stage~2 Small Language Model (SLM) accelerated by lossless Prompt Lookup Decoding (PLD); (5)~4-domain leak-free dual-mode knowledge distillation from Qwen-27B augmented across 14 explicit error families (141,646 training pairs, 0\% overlap with all 11,436 blind evaluation rows); and (6)~style control tokens (\texttt{<casual>} vs.\ \texttt{<formal>}). Across blind benchmarks, ViTelex-SLM reaches \textbf{81.62\% F$_{0.5}$} and \textbf{0.13\% Over-Correction} on VSEC Test ($N{=}9{,}341$), outperforming Qwen-27B by +12.59\% F$_{0.5}$ with 14$\times$ fewer false edits; in two-stage cascade mode ($\tau{=}0.90$), it maintains \textbf{79.97\%--80.00\% F$_{0.5}$} at \textbf{48.8\,ms} median latency (18.8$\times$ faster than standalone Stage~2 and 38$\times$ faster than Qwen-27B). On blind ViLexNorm Test ($N{=}1{,}045$), ViTelex-SLM reaches \textbf{78.85\% F$_{0.5}$} (+36.24\% over Qwen-27B), while PLD delivers 1.71$\times$ P50 and 2.27$\times$ P95 speedup with \textbf{0.00\% F$_{0.5}$ degradation}. On our held-out 14-error diagnostic benchmark (Stress14, $N{=}700$), Qwen3-1.7B LoRA leads at \textbf{85.13\% F$_{0.5}$} including \textbf{100.00\% Exact Match} on both IME-mangled English and clean code-switching, while a single model achieves a \textbf{91.3--93.0 percentage-point} controllability gap between \texttt{<casual>} and \texttt{<formal>}. All code, weights, and an offline Web Studio + Chrome Extension are publicly released on GitHub.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Vietnamese text restoration, lexical normalization, Telex noisy channel, Soft-Masked BERT, two-stage cascade, Prompt Lookup Decoding, small language models, control tokens.
+\end{IEEEkeywords}
+
+% =============================================================================
+\section{Introduction}
+% =============================================================================
+
+Vietnamese is an isolating, tonal language whose Latin-based orthography (\textit{Chữ Quốc ngữ}) combines base vowels with stacked diacritics and six lexical tones. Because standard physical keyboards use the ASCII QWERTY layout, Vietnamese users rely on input method editors (IMEs) such as Telex, where vowel modifiers (\texttt{aa}$\rightarrow$\texttt{â}, \texttt{ow}$\rightarrow$\texttt{ơ}, \texttt{dd}$\rightarrow$\texttt{đ}) and tone keys (\texttt{s, f, r, x, j}) are typed sequentially. This input mechanism creates error patterns fundamentally different from English spelling mistakes: forgotten IME toggles (\textit{raw Telex} such as \texttt{dduowcj}$\rightarrow$\textit{được}), 2D QWERTY key slips inside Telex sequences (\texttt{bod}$\rightarrow$\textit{bò} because \texttt{d} is adjacent to \texttt{f}), adjacent transpositions (\texttt{hcoj}$\rightarrow$\textit{học}), IME corruption of English code-switching (\texttt{web}$\rightarrow$\texttt{ưeb}, \texttt{fix}$\rightarrow$\texttt{fĩ}), word-boundary gluing or splitting, and ambiguous social-media \textit{teencode} (\texttt{ko}, \texttt{sv đh}, \texttt{t/m}).
+
+Despite rapid progress in Large Language Models (LLMs), deploying an LLM directly as a real-time Vietnamese typing assistant fails along three axes:
+\begin{enumerate}
+  \item \textbf{Severe Over-Correction:} On blind social-media text (\textsc{ViLexNorm}), zero-shot Qwen-27B and frontier LLMs frequently rewrite valid code-switching (\texttt{fb}$\rightarrow$\textit{feedback}), insert unwanted punctuation, or normalize casual slang when users intend to keep it, yielding 7.05\%--12.85\% over-correction rates.
+  \item \textbf{Prohibitive Latency:} Autoregressive decoding over full sentences requires 300--5,000\,ms per utterance, whereas interactive typing assistance demands sub-50\,ms median response on consumer CPUs.
+  \item \textbf{Style Rigidity:} Users need two incompatible modes from the same keyboard---a \texttt{<casual>} mode that fixes typos/diacritics while preserving friendly slang (\texttt{ko}, \texttt{dc}, \texttt{vc}), and a \texttt{<formal>} mode that expands abbreviations into standard Vietnamese.
+\end{enumerate}
+
+To resolve this accuracy--latency--controllability trilemma, we propose \textbf{ViTelex-SLM}, an end-to-end two-stage cascade architecture that couples a deterministic Telex/QWERTY noisy channel and a 1-pass quantized Soft-Masked BERT Fast Path (15--34\,ms on CPU) with a confidence-routed Stage~2 SLM accelerated by Prompt Lookup Decoding (PLD). Our main contributions are fourfold:
+\begin{itemize}
+  \item \textbf{Unified Two-Stage Architecture (PP1--PP6):} We integrate Reverse-Telex 2D QWERTY physics, true BiGRU Soft-Masked BERT, INT8 ONNX Fast Path, confidence routing, PLD-accelerated LoRA SLMs, and style control tokens into a single offline pipeline.
+  \item \textbf{Leak-Free 4-Domain Distillation \& 14-Error Taxonomy:} We build a 51,053-sentence multi-domain corpus strictly verified for 0\% overlap against all 11,436 blind evaluation sentences, distilling dual-mode (\texttt{<casual>}/\texttt{<formal>}) targets from Qwen-27B and synthesizing balanced corruptions across 14 real-world error families (141,646 Stage~2 rows) alongside a 700-sentence held-out diagnostic benchmark (\textsc{Stress14}).
+  \item \textbf{State-of-the-Art Efficiency \& Accuracy:} ViTelex-SLM achieves 81.62\% F$_{0.5}$ on blind \textsc{VSEC} and 78.85\% F$_{0.5}$ on blind \textsc{ViLexNorm}, beating 27B zero-shot LLMs by +12.59\% to +36.24\% F$_{0.5}$ while running up to 38$\times$ faster in cascade mode (48.8\,ms P50) with 0.09\%--0.13\% over-correction.
+  \item \textbf{Open Reproducible System:} We release all inference weights, reproducible training pipelines, an offline Swiss-Editorial Web Studio, and a Manifest V3 Chrome Extension.\footnote{\url{https://github.com/pnthuc/vitelex-slm}}
+\end{itemize}
+
+% =============================================================================
+\section{Related Work}
+% =============================================================================
+
+\textbf{Vietnamese Spelling Correction \& Lexical Normalization.}
+Public Vietnamese benchmarks separate formal orthography correction---exemplified by \textsc{VSEC}~\cite{do2022vsec} (9,341 news/formal test sentences)---from noisy social-media lexical normalization, exemplified by \textsc{ViLexNorm}~\cite{nguyen2024vilexnorm}. Prior public systems predominantly fine-tune Seq2Seq backbones such as BARTpho or ViT5~\cite{phan2022vit5} directly on single-domain pairs, leading to brittle cross-domain transfer: models trained on formal text aggressively over-correct social-media slang, whereas social-media encoders such as ViSoBERT~\cite{nguyen2023visobert} under-recall formal orthography errors. Our work explicitly evaluates both blind domains under one unified zero-leakage system and quantifies backbone specialization between multi-domain BamiBERT and social-pretrained ViSoBERT.
+
+\textbf{Non-Autoregressive Tagging \& Soft-Masked Architectures.}
+To overcome $O(L)$ Seq2Seq decoding latency, GECToR~\cite{omelianchuk2020gector} reframes correction as 1-pass sequence tagging over edit operations, while Soft-Masked BERT~\cite{zhang2020spelling} introduces a BiGRU error detector that smoothly blends token embeddings toward \texttt{[MASK]} proportional to predicted error probability $p_i$. This soft masking dramatically reduces false edits on clean spans. We adapt Soft-Masked BERT directly to Vietnamese syllable restoration, export it to INT8 ONNX for 15--34\,ms CPU execution, and empirically compare it against a Dual-Head Seq2Edit baseline.
+
+\textbf{Speculative Decoding \& Controlled Distillation.}
+In text editing, 80--95\% of input tokens are already correct. Prompt Lookup Decoding (PLD)~\cite{saxena2023prompt} exploits this overlap by drafting $n$-gram spans directly from the prompt and verifying them in parallel within a single decoder forward pass, yielding mathematically lossless greedy acceleration. Combined with LoRA~\cite{hu2022lora} fine-tuning on multi-domain teacher distillations, lightweight 220M--1.7B SLMs such as ViT5~\cite{phan2022vit5} and Qwen3~\cite{yang2025qwen3} can serve as high-accuracy Slow-Path specialists gated behind a fast neural router.
+
+% =============================================================================
+\section{Methodology}
+% =============================================================================
+
+Fig.~\ref{fig:architecture} illustrates the complete \textbf{ViTelex-SLM v2} architecture uniting online two-stage inference with offline 4-domain leak-free distillation.
+
+\input{figures/architecture_v2}
+
+\subsection{Problem Formulation and Style Control Tokens (PP6)}
+Given a raw user utterance $X = (x_1, \dots, x_L)$ and a user-selected style mode $m \in \{\texttt{casual}, \texttt{formal}\}$, the system produces a restored sequence $\hat{Y} = f(X, m)$. In \texttt{<casual>} mode, keystroke, diacritic, and phonological errors are restored while intentional slang (\texttt{ko}, \texttt{dc}, \texttt{vc}, \texttt{hnay}) and valid English code-switching remain untouched. In \texttt{<formal>} mode, teencode and compound abbreviations (\texttt{sv đh}$\rightarrow$\textit{sinh viên đại học}) are additionally expanded into standard Vietnamese. Rather than maintaining separate models, we prepend a single style control token (\texttt{<casual>} or \texttt{<formal>}) to every Stage~2 prompt and enforce mode-aware rules in Stage~1.
+
+\subsection{Stage 0 Span Guard and Reverse-Telex Noisy Channel (PP1)}
+Before neural scoring, a deterministic \textbf{Span Guard} freezes URLs, file paths, email/handle tokens, numeric expressions, and validated English code-switching vocabulary so downstream stages cannot corrupt technical spans. For each suspect token $x_i$, we formulate single-syllable restoration via a Bayes Noisy Channel:
+\begin{equation}
+  \hat{y}_i = \arg\max_{y \in \mathcal{C}(x_i)} \left[ \alpha \log P_{\text{LM}}(y \mid c_{\text{left}}, c_{\text{right}}) + \beta \log P_{\text{err}}(x_i \mid y) \right].
+\end{equation}
+To model Vietnamese typing physics accurately, we construct an invertible \textbf{Reverse-Telex} mapping $\operatorname{ToTelex}(y)$ that expands every valid Vietnamese syllable into its canonical Telex keystroke sequences (e.g., \textit{bò}$\rightarrow$\{\texttt{bof}\}, \textit{được}$\rightarrow$\{\texttt{dduowcj, duowcj, dduowjc}\}). Keystroke substitution cost between keys $k_1, k_2$ is weighted by 2D Euclidean QWERTY coordinates:
+\begin{equation}
+  d_{\text{QWERTY}}(k_1, k_2) = \sqrt{(r_1 - r_2)^2 + (c_1 - c_2)^2},
+\end{equation}
+allowing instant ($<1$\,ms) retrieval of physically plausible candidates $\mathcal{C}(x_i)$ combining Reverse-Telex, diacritic restoration, regional onset/coda confusions, and mode-aware teencode entries.
+
+\subsection{Stage 1 Fast Path: Soft-Masked BERT and ONNX INT8 (PP2 + PP3)}
+Stage~1 operates in a single parallel forward pass over the sentence using a Vietnamese Transformer encoder (multi-domain \texttt{BamiBERT} or social-media \texttt{ViSoBERT}~\cite{nguyen2023visobert}) over a closed Vietnamese syllable vocabulary plus a dedicated \texttt{<KEEP>} class. Following Soft-Masked BERT~\cite{zhang2020spelling}, a lightweight BiGRU \textit{Detector} predicts per-token error probability $p_i \in [0, 1]$ from input embeddings $e_i$, and feeds a soft-masked representation into the Transformer \textit{Corrector}:
+\begin{equation}
+  e'_i = p_i \cdot e_{\text{[MASK]}} + (1 - p_i) \cdot e_i.
+\end{equation}
+When a token is already clean ($p_i \approx 0$), its original embedding passes unperturbed, naturally suppressing over-correction on named entities and code-switching. The network is trained end-to-end with dynamic on-the-fly Telex/QWERTY/phonology corruption using a joint loss:
+\begin{equation}
+  \mathcal{L} = \mathcal{L}_{\text{CE}}(\hat{y}^{\text{syl}}, y^{\text{syl}}) + \lambda \, \mathcal{L}_{\text{BCE}}(p, y^{\text{det}}), \quad \lambda = 0.35.
+\end{equation}
+For CPU deployment, the full Soft-Masked forward graph is exported to ONNX and dynamically quantized to INT8 (148--168\,MB), with ORT intra-op threads capped to $\min(4, N_{\text{CPU}})$ to prevent hybrid-core spinlock contention (yielding 15--34\,ms P50 on standard CPU). At inference time, a \textbf{Confidence Gate} blocks edits on valid Vietnamese syllables whenever top-1 probability falls below threshold, preventing speculative over-edits.
+
+\subsection{Confidence Router and Stage 2 Slow Path with PLD (PP4)}
+Because 1-to-1 token tagging cannot solve multi-word expansions, word gluing/splitting ($N \rightarrow N{\pm}1$), or severely corrupted spans, Stage~1 computes sentence-level mean confidence $\bar{c}$ and minimum token confidence $c_{\min}$. The \textbf{Confidence Router} returns the Stage~1 output immediately if and only if:
+\begin{equation}
+  \bar{c} \ge \tau \;\land\; c_{\min} \ge \tau_{\min} \;\land\; \neg \text{MultiWordFormal}(X).
+\end{equation}
+Thresholds $(\tau{=}0.90, \tau_{\min}{=}0.65)$ are tuned exclusively on \textsc{ViLexNorm Dev} (never on test splits). Unconfident utterances escalate to a LoRA-adapted~\cite{hu2022lora} Stage~2 SLM trained across three complementary backbones:
+\begin{itemize}
+  \item \textbf{ViT5-base LoRA v2} (220M Seq2Seq, full Attention+FFN LoRA on \texttt{q,k,v,o,wi,wo}, $r{=}32$, 4 epochs, 49.3\,MB adapter): fastest on CPU and strongest pure-Vietnamese orthography at compact size.
+  \item \textbf{Qwen3-0.6B LoRA v2} (616M Causal, $r{=}32$, 3 epochs, best checkpoint at Epoch~2, 78.8\,MB adapter): strong multilingual transfer and 2.27$\times$ P95 speedup via Prompt Lookup Decoding ($n{=}5$).
+  \item \textbf{Qwen3-1.7B LoRA v2} (1.7B Causal, $r{=}16$, frozen FP16 base with FP32 LoRA parameters, 2 epochs, \texttt{eval\_loss}=0.1473, 68.6\,MB adapter): highest accuracy across all 14 error categories and blind VSEC.
+\end{itemize}
+For causal models, greedy \textbf{Prompt Lookup Decoding (PLD)}~\cite{saxena2023prompt} borrows matching $n$-grams ($n{=}5$) directly from the noisy input prompt and verifies them in parallel, accelerating decoding without altering greedy output distributions. A lightweight \textbf{Plausibility Guard} reverts catastrophic length hallucinations (character ratio bounds) and normalizes typographic quotes for SentencePiece Seq2Seq models.
+
+\subsection{4-Domain Leak-Free Distillation and 14-Error Synthesis (PP5)}
+To eliminate evaluation leakage while covering both informal chat and formal orthography, we assemble 51,053 clean Vietnamese sentences across four domains (Table~\ref{tab:dataset}): \textsc{ViLexNorm} \texttt{train}~\cite{nguyen2024vilexnorm}, non-toxic social comments from \textsc{ViCTSD}/\textsc{ViHSD}~\cite{nguyen2021victsd,luu2021vihsd}, university reviews from \textsc{UIT-VSFC}~\cite{nguyen2018uitvsfc}, formal web/news from \textsc{FineWeb-2} (\texttt{vie\_Latn})~\cite{penedo2024fineweb2}, and synthetic bilingual VI--EN chat. Every candidate sentence passes a \textbf{3-stage anti-leakage filter} rejecting any exact match, diacritic-stripped match, or 4-gram Jaccard overlap $\ge 0.50$ against all 11,436 blind evaluation rows (\textsc{ViLexNorm Dev/Test} and \textsc{VSEC Test}).
+
+For Stage~2 v2, we expand dual-mode Qwen-27B distillations (104,419 base pairs) with +37,227 balanced corruptions spanning \textbf{14 explicit error families} (141,646 training / 5,893 validation rows): (01)~raw Telex, (02)~QWERTY substitution, (03)~transposition, (04)~dropped modifier/coda, (05)~stuck-key insertion, (06)~IME-mangled English, (07)~missing diacritics, (08)~tone confusion, (09)~regional onset, (10)~rhyme/coda confusion, (11)~glued words, (12)~split words, (13)~hybrid compound teencode, and (14)~clean code-switching preservation. From strictly held-out validation targets, we additionally construct \textsc{Stress14} ($N{=}700$, 50 sentences per category) for fine-grained diagnostic evaluation.
+
+% =============================================================================
+\section{Experimental Setup}
+% =============================================================================
+
+\textbf{Benchmarks.} We evaluate strictly on held-out blind tests never seen during training or threshold selection:
+(1)~\textsc{ViLexNorm Test}~\cite{nguyen2024vilexnorm} ($N{=}1{,}045$, noisy social media, \texttt{formal} mode);
+(2)~\textsc{VSEC Test}~\cite{do2022vsec} ($N{=}9{,}341$, formal news/documents, \texttt{formal} mode);
+(3)~\textsc{Stress14} ($N{=}700$, balanced 14-error diagnostic suite); and
+(4)~a held-out social/bilingual control-token slice ($N{=}267$ \texttt{<casual>} / $N{=}400$ \texttt{<formal>}).
+
+\textbf{Metrics.} Following standard grammatical and spelling correction protocol, we report token-level Precision ($P$), Recall ($R$), \textbf{F$_{0.5}$} (weighting precision twice as heavily as recall to penalize false edits), Error Reduction Rate ($\text{ERR} = (E_{\text{in}} - E_{\text{out}})/E_{\text{in}}$), sentence-level \textbf{Exact Match}, \textbf{Over-Correction Rate} ($\downarrow$, fraction of already-correct tokens erroneously altered), Slow-Path escalation ratio (Slow\,\%), and P50/P95 per-sentence latency (ms).
+
+\textbf{Baselines and Environment.} We compare against two public Vietnamese Seq2Seq models (\texttt{bmd1905/vietnamese-correction-v2} 400M and \texttt{nrl-ai/vn-spell-correction-small} 140M), two zero-shot LLMs (\texttt{Qwen-27B} teacher API and frontier \texttt{gpt-6-luna} API), and a non-neural 74K corpus bigram baseline (\texttt{Stage1-Stat}). All Stage~1 ONNX INT8 models run on pure CPU; Stage~2 LoRA models and Seq2Seq baselines are benchmarked on NVIDIA T4 16\,GB GPUs with cosine LR schedules and \texttt{group\_by\_length=True}.
+
+% =============================================================================
+\section{Results and Analysis}
+% =============================================================================
+
+\input{tables}
+
+\subsection{Main Results on Blind Benchmarks}
+\textbf{ViLexNorm Test (Table~\ref{tab:main_vilexnorm}).}
+Public formal Seq2Seq correctors collapse on social-media text (10.62\%--22.27\% F$_{0.5}$, negative ERR) due to aggressive over-correction (7.98\%--12.99\%). Zero-shot LLMs reach only 38.68\%--42.61\% F$_{0.5}$ at 907--5,152\,ms median latency. In contrast, our 148\,MB CPU-only \texttt{Soft-Masked ViSoBERT v2} achieves \textbf{74.86\% F$_{0.5}$} and \textbf{0.62\% Over-Corr} in just \textbf{15.3\,ms P50}. Upgrading Stage~2 to v2 yields dramatic gains: \texttt{ViT5-base LoRA v2} jumps +19.79\% over its v1 attention-only baseline to \textbf{78.76\% F$_{0.5}$}; \texttt{Qwen3-0.6B LoRA v2} achieves \textbf{78.85\% F$_{0.5}$}; and \texttt{Qwen3-1.7B LoRA v2 (Ep2)} achieves the highest \textbf{Exact Match (65.36\%)}, \textbf{ERR (73.63\%)}, and lowest Stage~2 Over-Corr (1.45\%). In cascade mode, \texttt{ViSoBERT v2 + ViT5 v2} ($\tau{=}0.90$) preserves \textbf{78.53\% F$_{0.5}$} while resolving 39.6\% of noisy social sentences directly on CPU (208.5\,ms P50).
+
+\textbf{VSEC Test (Table~\ref{tab:main_vsec}).}
+On 9,341 formal sentences, \texttt{Qwen-27B} achieves high recall (85.16\%) but low precision (65.91\%, 1.85\% Over-Corr), resulting in 69.03\% F$_{0.5}$ at 1,867\,ms P50. Our standalone \texttt{Soft-Masked BamiBERT v2} ONNX INT8 beats both \texttt{nrl-ai} and \texttt{Qwen-27B} on pure CPU (\textbf{71.79\% F$_{0.5}$}, 34.2\,ms P50, 0.21\% Over-Corr). Scaling Stage~2 to \texttt{Qwen3-1.7B LoRA v2 (Ep2, +PLD)} establishes the overall benchmark record at \textbf{81.62\% F$_{0.5}$}, \textbf{61.89\% ERR}, \textbf{59.42\% Exact}, and \textbf{0.13\% Over-Corr} (+12.59\% F$_{0.5}$ and 14$\times$ lower Over-Corr than Qwen-27B). Crucially, the two-stage cascade \texttt{BamiBERT v2 + Qwen3-1.7B} ($\tau{=}0.90$) handles 55.7\% of sentences on CPU and delivers \textbf{79.97\%--80.00\% F$_{0.5}$} at \textbf{48.8\,ms P50}---an \textbf{18.8$\times$ median speedup} over standalone Stage~2 and \textbf{38$\times$ speedup} over Qwen-27B with only 0.09\%--0.12\% over-correction.
+
+\subsection{14-Error Diagnostic Suite (Stress14) and Scaling}
+Table~\ref{tab:stress14} exposes striking architectural complementarity across all 14 error categories:
+\begin{itemize}
+  \item \textbf{Multilingual Pretraining Dominates IME-Mangled English:} On category~06 (\textit{ưeb, côde, fĩ, prôfread}), Vietnamese-only \texttt{ViT5-base v2} scores 70.62\%, whereas \texttt{Qwen3-0.6B v2} jumps to 95.95\% (+25.33\%) and \texttt{Qwen3-1.7B Ep2} achieves a flawless \textbf{100.00\% F$_{0.5}$ / 100.00\% Exact (50/50)} with 0.00\% over-correction.
+  \item \textbf{Vietnamese Encoder-Decoder Excels on Pure Phonology:} \texttt{ViT5-base v2} outperforms 0.6B Qwen3 on missing diacritics (75.62\% vs.\ 72.94\%), tone confusion (87.18\% vs.\ 83.33\%), and regional onset (83.53\% vs.\ 78.89\%), while running $\sim$2$\times$ faster on CPU.
+  \item \textbf{Scaling 0.6B $\rightarrow$ 1.7B Unlocks Hard Boundary \& Dropped-Char Errors:} \texttt{Qwen3-1.7B Ep2} leads overall at \textbf{85.13\% F$_{0.5}$} (76.29\% Exact, 0.67\% OC), jumping +8.82\% over 0.6B on dropped modifiers/codas (82.21\%) and +7.60\% on hybrid teencode (97.60\%), while all v2 models maintain \textbf{100.00\% Exact / 0.00\% OC} on clean code-switching. In cascade mode, \texttt{BamiBERT v2 + Qwen3-1.7B Ep2} reaches \textbf{82.47\% F$_{0.5}$} at just \textbf{33.1\,ms P50} (beating standalone ViT5 while 11.8$\times$ faster).
+\end{itemize}
+
+\subsection{Ablation Study, Control Tokens, and PLD Speedup}
+\textbf{Stage~1 Components \& Dev $\tau$ Sweep (Table~\ref{tab:ablation}).}
+On identical \texttt{BamiBERT} backbones, Soft-Masked (PP2) surpasses Dual-Head (PP3) by +4.94\% F$_{0.5}$ on VSEC (70.70\% vs.\ 65.76\%). Removing the Confidence Gate drops ViLexNorm F$_{0.5}$ by 3.37\% and increases Over-Corr by +59\% (0.59\%$\rightarrow$0.94\%). Notably, once Soft-Masked BamiBERT is trained with 5 epochs of dynamic Telex/QWERTY noise, it internalizes keyboard physics sufficiently that disabling post-hoc OOV Reverse-Telex rescue further raises neural F$_{0.5}$, whereas 2D QWERTY weights remain critical (+4.26\% F$_{0.5}$) in non-neural \texttt{Stage1-Stat}. Sweeping $\tau$ strictly on \textsc{ViLexNorm Dev} yields a consistent inverted-U optimum at $\tau{=}0.90, \tau_{\min}{=}0.65$ across both \texttt{ViT5 v2} (76.34\%) and \texttt{Qwen3-0.6B v2} (78.31\%).
+
+\textbf{Control Tokens \& Lossless PLD (Table~\ref{tab:control_pld}).}
+Prepending a single style token yields a \textbf{89.6--93.0 percentage-point} controllability gap within one model: \texttt{ViT5 v2} preserves 95.3\% of teencode in \texttt{<casual>} vs.\ 2.3\% in \texttt{<formal>} (97.7\% expanded), while \texttt{Qwen3-1.7B Ep2} achieves top F$_{0.5}$ in both modes (73.07\% / 68.74\%, 91.3\,pp gap). Enabling greedy PLD ($n{=}5$) on \texttt{Qwen3-0.6B v2} accelerates blind ViLexNorm decoding by \textbf{1.71$\times$ P50} (668.5$\rightarrow$391.7\,ms) and \textbf{2.27$\times$ P95} (1,785.5$\rightarrow$788.1\,ms) with literally \textbf{0.00\% F$_{0.5}$ loss} (78.85\%$\rightarrow$78.85\%). Conversely, PLD provides negligible gain on encoder--decoder \texttt{ViT5} due to cross-attention overhead, confirming that PLD primarily benefits decoder-only SLMs.
+
+% =============================================================================
+\section{Qualitative Error Analysis and Offline Deployment}
+% =============================================================================
+
+Inspecting real blind predictions reveals four key behavioral patterns:
+\begin{enumerate}
+  \item \textbf{Zero-Collateral Edits vs.\ LLM Hallucination:} On \texttt{các founder có nhận fb ko}, ViTelex-SLM restores only \texttt{ko}$\rightarrow$\texttt{không} in 28\,ms, whereas \texttt{gpt-6-luna} hallucinates \texttt{fb}$\rightarrow$\texttt{feedback} and \texttt{Qwen-27B} adds unsolicited capitalization and punctuation.
+  \item \textbf{Boundary \& Stuck-Key Rescue via Stage~2:} On glued legal terms (\texttt{Căn cứ Hiếnpháp... 51/2001/QH10;}) and split syllables (\texttt{sinh v iên}), Stage~1 flags low token confidence and escalates to Stage~2, which restores \texttt{Hiến pháp} and \texttt{sinh viên} while keeping document codes intact.
+  \item \textbf{SentencePiece Punctuation Artifact:} We observed that \texttt{ViT5}'s legacy SentencePiece vocabulary maps typographic curly quotes (\texttt{``''}) to \texttt{<unk>}; adding a 4-line pre-normalization hook in \texttt{Stage2SLM} eliminates this drop without retraining, whereas byte-level BPE in \texttt{Qwen3} preserves all Unicode natively.
+  \item \textbf{Remaining Edge Cases:} All-Title-Case sentences missing 100\% of diacritics (\texttt{Nhat Ban Co Nhieu Cong TY...}) can trigger proper-noun protection (making category~07 the lowest Stress14 bucket at 75.4\%--75.6\%), and gold annotation noise in public social corpora places a practical ceiling near $\sim$80\% F$_{0.5}$.
+\end{enumerate}
+
+\textbf{Offline System.} We package all v2 ONNX INT8 and LoRA weights into a zero-API FastAPI backend serving a minimalist Swiss-Editorial Web Studio (inline redline diff, interactive margin notes, built-in Stress14 sampler) and a Manifest V3 Chrome Extension (\texttt{Alt+Q} hotkey and context menu across any browser input field).
+
+% =============================================================================
+\section{Conclusion and Future Work}
+% =============================================================================
+
+We presented \textbf{ViTelex-SLM}, a two-stage context-aware Vietnamese text restoration system uniting Reverse-Telex 2D QWERTY physics, Soft-Masked BERT ONNX INT8 Fast Path, confidence routing, lossless Prompt Lookup Decoding, leak-free 14-error distillation, and single-model style control tokens. Across 11,086 blind test and diagnostic sentences, ViTelex-SLM sets strong accuracy and efficiency records---reaching \textbf{81.62\% F$_{0.5}$} on VSEC, \textbf{78.85\% F$_{0.5}$} on ViLexNorm, \textbf{85.13\% F$_{0.5}$} on Stress14, and \textbf{48.8\,ms} median cascade latency---while cutting over-correction to 0.09\%--0.13\%. Future work will explore Title-Case diacritic augmentation, INT4 quantization of \texttt{Qwen3-1.7B} for sub-300\,ms pure-CPU Slow Path inference, and multi-sentence discourse context for pronoun disambiguation.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

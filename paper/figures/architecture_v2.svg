@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 560" width="1120" height="560" role="img" aria-label="ViTelex-SLM v2 Two-Stage Cascade Architecture">
+  <defs>
+    <style>
+      .bg { fill: #FAF8F4; }
+      .box { fill: #FFFFFF; stroke: #141413; stroke-width: 1.5; }
+      .box-fast { fill: #EFF6FF; stroke: #1D4ED8; stroke-width: 1.8; }
+      .box-slow { fill: #FEF2F2; stroke: #991B1B; stroke-width: 1.8; }
+      .box-out { fill: #E6F4EA; stroke: #166534; stroke-width: 1.8; }
+      .box-train { fill: #F2EFE8; stroke: #57534E; stroke-width: 1.4; stroke-dasharray: 6 4; }
+      .diamond { fill: #FFFBEB; stroke: #9A3412; stroke-width: 1.8; }
+      .title { font-family: "Be Vietnam Pro", "Segoe UI", sans-serif; font-size: 14.5px; font-weight: 700; fill: #141413; }
+      .sub { font-family: "Be Vietnam Pro", "Segoe UI", sans-serif; font-size: 11.5px; fill: #44403C; }
+      .mono { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; fill: #1D4ED8; font-weight: 600; }
+      .mono-slow { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; fill: #991B1B; font-weight: 600; }
+      .mono-ok { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; fill: #166534; font-weight: 600; }
+      .tag { font-family: "JetBrains Mono", Consolas, monospace; font-size: 10.5px; fill: #57534E; font-weight: 600; }
+      .arrow { stroke: #141413; stroke-width: 1.6; fill: none; marker-end: url(#arr); }
+      .arrow-fast { stroke: #166534; stroke-width: 1.8; fill: none; marker-end: url(#arr-ok); }
+      .arrow-slow { stroke: #991B1B; stroke-width: 1.8; fill: none; marker-end: url(#arr-slow); }
+      .arrow-dash { stroke: #57534E; stroke-width: 1.4; stroke-dasharray: 5 4; fill: none; marker-end: url(#arr-gray); }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#141413"/>
+    </marker>
+    <marker id="arr-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#166534"/>
+    </marker>
+    <marker id="arr-slow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#991B1B"/>
+    </marker>
+    <marker id="arr-gray" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#57534E"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="1120" height="560" rx="8"/>
+
+  <!-- Top Row: Online Inference Pipeline (Left to Right) -->
+  <text class="tag" x="28" y="28">ONLINE TWO-STAGE INFERENCE PIPELINE (100% OFFLINE · ZERO EXTERNAL API)</text>
+
+  <!-- Input + PP 6 Control Token -->
+  <rect class="box" x="26" y="48" width="166" height="96" rx="6"/>
+  <text class="title" x="109" y="75" text-anchor="middle">Raw User Input</text>
+  <text class="sub" x="109" y="96" text-anchor="middle">Telex / QWERTY / Slang</text>
+  <text class="mono" x="109" y="122" text-anchor="middle">&lt;casual&gt;|&lt;formal&gt; (PP6)</text>
+
+  <!-- Stage 0 + Candidate Generator (PP 1) -->
+  <rect class="box" x="218" y="48" width="212" height="96" rx="6"/>
+  <text class="title" x="324" y="73" text-anchor="middle">Stage 0 &amp; Noisy Channel</text>
+  <text class="sub" x="324" y="93" text-anchor="middle">Span Guard (URL, code, EN)</text>
+  <text class="sub" x="324" y="111" text-anchor="middle">Reverse-Telex + 2D QWERTY</text>
+  <text class="mono" x="324" y="131" text-anchor="middle">&lt; 1 ms candidate gen (PP1)</text>
+
+  <!-- Stage 1 Fast Path (PP 2 + PP 3) -->
+  <rect class="box-fast" x="456" y="42" width="256" height="108" rx="6"/>
+  <text class="title" x="584" y="67" text-anchor="middle">Stage 1 · Fast Path (PP2 + PP3)</text>
+  <text class="sub" x="584" y="87" text-anchor="middle">Soft-Masked BamiBERT v2 / ViSoBERT v2</text>
+  <text class="sub" x="584" y="105" text-anchor="middle">BiGRU Detector p_i → Soft-Masking e'_i</text>
+  <text class="sub" x="584" y="123" text-anchor="middle">1-Pass Encoder + Confidence Gate</text>
+  <text class="mono" x="584" y="141" text-anchor="middle">ONNX INT8 CPU · 15–34 ms</text>
+
+  <!-- Confidence Router Diamond (centered at x=824, spans x=740..908, y=42..150) -->
+  <polygon class="diamond" points="824,42 908,96 824,150 740,96"/>
+  <text class="title" x="824" y="86" text-anchor="middle" style="font-size:12.5px;">Confidence</text>
+  <text class="title" x="824" y="103" text-anchor="middle" style="font-size:12.5px;">Router</text>
+  <text class="tag" x="824" y="120" text-anchor="middle" style="font-size:10px;">τ = 0.90</text>
+
+  <!-- Final Output (x=984..1094) -->
+  <rect class="box-out" x="984" y="216" width="110" height="122" rx="6"/>
+  <text class="title" x="1039" y="254" text-anchor="middle">Restored</text>
+  <text class="title" x="1039" y="274" text-anchor="middle">Text</text>
+  <text class="mono-ok" x="1039" y="298" text-anchor="middle">VSEC 81.6%</text>
+  <text class="mono-ok" x="1039" y="317" text-anchor="middle">OC 0.09–0.13%</text>
+
+  <!-- Stage 2 Slow Path (widened x=456..944 = 488px wide, zero text overflow!) -->
+  <rect class="box-slow" x="456" y="214" width="488" height="126" rx="6"/>
+  <text class="title" x="700" y="241" text-anchor="middle">Stage 2 · Slow Path SLM (PP4 + PP6)</text>
+  <text class="sub" x="700" y="262" text-anchor="middle">ViT5-base LoRA v2 (220M) · Qwen3-0.6B v2 (+PLD)</text>
+  <text class="sub" x="700" y="281" text-anchor="middle">Qwen3-1.7B LoRA v2 Ep2 (+PLD, eval_loss = 0.1473)</text>
+  <text class="sub" x="700" y="300" text-anchor="middle">Handles glue/split, stuck keys, IME-EN (100% Exact), hard slang</text>
+  <text class="mono-slow" x="700" y="323" text-anchor="middle">PLD: 1.71× P50 / 2.27× P95 (0% F0.5 drop) + Guard</text>
+
+  <!-- Offline Training & Distillation Pipeline (Bottom Box, PP 5) -->
+  <rect class="box-train" x="26" y="392" width="1068" height="140" rx="6"/>
+  <text class="tag" x="46" y="416">OFFLINE TRAINING &amp; DISTILLATION PIPELINE (PP5 · 0% OVERLAP WITH 11,436 BLIND EVAL ROWS)</text>
+
+  <rect class="box" x="46" y="432" width="286" height="82" rx="5"/>
+  <text class="title" x="189" y="456" text-anchor="middle" style="font-size:13.5px;">4-Domain Clean Corpus (51,053)</text>
+  <text class="sub" x="189" y="476" text-anchor="middle">ViLexNorm · ViCTSD/ViHSD · UIT-VSFC</text>
+  <text class="sub" x="189" y="494" text-anchor="middle">FineWeb-2 (vie_Latn) · VI–EN Chat</text>
+
+  <rect class="box" x="370" y="432" width="322" height="82" rx="5"/>
+  <text class="title" x="531" y="456" text-anchor="middle" style="font-size:13.5px;">Dual-Mode Distillation + 14-Error Noise</text>
+  <text class="sub" x="531" y="476" text-anchor="middle">Teacher Qwen-27B (&lt;casual&gt; + &lt;formal&gt;)</text>
+  <text class="sub" x="531" y="494" text-anchor="middle">3-Stage Leakage Filter (Exact / ASCII / 4-gram)</text>
+
+  <rect class="box" x="730" y="432" width="344" height="82" rx="5"/>
+  <text class="title" x="902" y="456" text-anchor="middle" style="font-size:13.5px;">Final Leak-Free Training Splits (v2)</text>
+  <text class="sub" x="902" y="476" text-anchor="middle">Stage 1: 51,051 train (dynamic noise) → ONNX INT8</text>
+  <text class="sub" x="902" y="494" text-anchor="middle">Stage 2 v2: 141,646 train · Stress14: 700 held-out</text>
+
+  <!-- Online Arrows -->
+  <path class="arrow" d="M 192 96 L 216 96"/>
+  <path class="arrow" d="M 430 96 L 454 96"/>
+  <path class="arrow" d="M 712 96 L 738 96"/>
+
+  <!-- Fast Path Bypass: Router (908,96) -> (1039,96) -> Output (1039,214) — labels strictly in open corridor x=920..1088 -->
+  <path class="arrow-fast" d="M 908 96 L 1039 96 L 1039 214"/>
+  <text class="mono-ok" x="920" y="84" text-anchor="start">Conf ≥ τ (55.7% VSEC)</text>
+  <text class="mono-ok" x="920" y="114" text-anchor="start">Fast Path · ~49 ms</text>
+
+  <!-- Slow Path Escalation: Router (824,150) -> Stage 2 (824,212) -> Output -->
+  <path class="arrow-slow" d="M 824 150 L 824 212"/>
+  <text class="mono-slow" x="814" y="177" text-anchor="end">Conf &lt; 0.90 / min &lt; 0.65</text>
+  <text class="mono-slow" x="814" y="194" text-anchor="end">Slow Path (44.3% VSEC)</text>
+  <path class="arrow-slow" d="M 944 277 L 982 277"/>
+
+  <!-- Offline Training Arrows -->
+  <path class="arrow" d="M 332 473 L 368 473"/>
+  <path class="arrow" d="M 692 473 L 728 473"/>
+
+  <!-- Dashed Training Feed Arrows up to Stage 1 & Stage 2 -->
+  <path class="arrow-dash" d="M 392 392 L 392 178 L 584 178 L 584 152"/>
+  <path class="arrow-dash" d="M 700 392 L 700 342"/>
+  <text class="tag" x="402" y="366">Dynamic Noise + ONNX INT8</text>
+  <text class="tag" x="710" y="368">LoRA + Control Tokens</text>
+</svg>

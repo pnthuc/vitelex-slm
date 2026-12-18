@@ -1,0 +1,49 @@
+% Native TikZ Vector Diagram for ViTelex-SLM v2 Architecture
+% Requires in preamble: \usepackage{tikz} \usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  box/.style={draw=black!85, rounded corners=3pt, fill=white, line width=0.8pt, align=center, inner sep=5pt, minimum height=1.35cm},
+  fast/.style={box, draw=blue!70!black, fill=blue!5, line width=1pt},
+  slow/.style={box, draw=red!70!black, fill=red!5, line width=1pt},
+  outbox/.style={box, draw=green!55!black, fill=green!7, line width=1pt},
+  router/.style={diamond, aspect=1.7, draw=orange!75!black, fill=orange!8, line width=1pt, align=center, inner sep=2pt},
+  trainbox/.style={draw=black!55, dashed, rounded corners=3pt, fill=black!3, align=center, inner sep=5pt},
+  arr/.style={-{Stealth[length=2.2mm]}, line width=0.85pt, draw=black!85},
+  arrfast/.style={-{Stealth[length=2.2mm]}, line width=1pt, draw=green!55!black},
+  arrslow/.style={-{Stealth[length=2.2mm]}, line width=1pt, draw=red!70!black},
+  arrdash/.style={-{Stealth[length=2mm]}, line width=0.75pt, dashed, draw=black!55}
+]
+
+% Top row: Online inference
+\node[box, text width=2.7cm] (inp) {\textbf{Raw User Input}\\Telex / QWERTY / Slang\\\texttt{<casual>|<formal>} (PP6)};
+\node[box, right=0.55cm of inp, text width=3.2cm] (s0) {\textbf{Stage 0 \& Noisy Channel}\\Span Guard (URL, code, EN)\\Reverse-Telex + 2D QWERTY\\($<1$\,ms, PP1)};
+\node[fast, right=0.55cm of s0, text width=4.3cm] (s1) {\textbf{Stage 1: Fast Path (PP2 + PP3)}\\Soft-Masked BamiBERT v2 / ViSoBERT v2\\BiGRU Detector $p_i \rightarrow$ Soft-Masking $e'_i$\\ONNX INT8 CPU (15--34\,ms) + Gate};
+\node[router, right=0.6cm of s1] (rt) {\textbf{Router}\\$\tau{=}0.90$\\$\tau_{\min}{=}0.65$};
+
+% Second row: Slow Path + Output
+\node[slow, below=1.1cm of s1, xshift=1.1cm, text width=6.6cm] (s2) {\textbf{Stage 2: Slow Path SLM (PP4 + PP6)}\\ViT5-base LoRA v2 (220M) $\cdot$ Qwen3-0.6B v2 (+PLD) $\cdot$ Qwen3-1.7B Ep2 (+PLD)\\Handles word glue/split, stuck keys, IME-EN (100\% Exact), hard slang\\Prompt Lookup Decoding (1.71$\times$ P50 / 2.27$\times$ P95, 0\% drop) + Guard};
+\node[outbox, right=1.15cm of s2, text width=2.1cm, minimum height=1.65cm] (out) {\textbf{Restored}\\\textbf{Output}\\VSEC 81.6\%\\OC 0.13\%};
+
+% Bottom row: Offline Distillation & 14-Error Augmentation (PP5)
+\node[trainbox, below=1.0cm of s2, xshift=-2.3cm, text width=14.6cm] (tr) {\textbf{Offline 4-Domain Distillation \& 14-Error Synthesis (PP5 $\cdot$ 0\% Overlap with 11,436 Blind Eval Rows)}\\
+51,053 clean sentences (ViLexNorm, ViCTSD/ViHSD, UIT-VSFC, FineWeb-2, VI--EN Chat) $\rightarrow$ Qwen-27B Dual-Mode Teacher + 3-Stage Leakage Filter\\
+$\rightarrow$ \textbf{Stage 1:} 51,051 train (dynamic noise) \quad $\vert$ \quad \textbf{Stage 2 v2:} 141,646 train (14 error types) \quad $\vert$ \quad \textbf{Stress14:} 700 held-out diagnostic rows};
+
+% Connections
+\draw[arr] (inp) -- (s0);
+\draw[arr] (s0) -- (s1);
+\draw[arr] (s1) -- (rt);
+\draw[arrfast] (rt.east) -| node[pos=0.25, above, text=green!50!black]{\textbf{Conf $\ge \tau$} (55.7\% VSEC, $\sim$49\,ms P50)} (out.north);
+\draw[arrslow] (rt.south) -- node[right, text=red!70!black]{\textbf{Conf $<\tau$} (44.3\%)} (rt.south |- s2.north);
+\draw[arrslow] (s2.east) -- (out.west);
+\draw[arrdash] (tr.north -| s0.east) |- ([yshift=-0.35cm]s1.south) -- (s1.south);
+\draw[arrdash] (tr.north -| s2.south) -- (s2.south);
+
+\end{tikzpicture}%
+}
+\caption{Overview of the \textbf{ViTelex-SLM v2} two-stage architecture uniting all six mechanisms: (PP1) Reverse-Telex + 2D QWERTY noisy channel, (PP2) Soft-Masked BERT detector--corrector, (PP3) 1-pass ONNX INT8 Fast Path, (PP4) Prompt Lookup Decoding Slow Path, (PP5) 4-domain leak-free distillation and 14-error synthesis, and (PP6) style control tokens (\texttt{<casual>}/\texttt{<formal>}).}
+\label{fig:architecture}
+\end{figure*}
