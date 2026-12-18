@@ -27,9 +27,11 @@ Chi tiết đầy đủ xem tại [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md), 
 | `VSEC Test` (`9.341`) | `nrl-ai/vn-spell-small` (140M GPU) | 71.33% | 60.24% | 68.80% | 42.24% | 49.47% | 0.81% | 314.8 |
 | `VSEC Test` (`9.341`) | `Qwen-27B` (Zero-shot API) | 65.91% | 85.16% | 69.03% | 46.52% | 63.41% | 1.85% | 1,867.0 |
 | `VSEC Test` (`9.341`) | **`Full Cascade`: BamiBERT v2 + ViT5 v2 (`tau=0.90`)** | 86.48% | 56.89% | **78.33%** | 53.65% | 51.91% | 0.18% | **48.7** |
-| `VSEC Test` (`9.341`) | **`Stage 2`: ViT5-base LoRA v2** | 84.59% | **62.80%** | **79.10%** | **58.27%** | **57.16%** | 0.25% | 682.2 |
-| `VSEC Test` (`9.341`) | **`Full Cascade`: BamiBERT v2 + Qwen3-1.7B (`tau=0.90`)** | **90.19%** | 55.10% | **80.00%** | 54.07% | 51.08% | **0.09%** | **48.7** |
-| `Stress14` (`700`, 14 nhóm) | **`Qwen3-1.7B LoRA v2 (Ep2, +PLD)`** | **85.38%** | **84.13%** | **85.13%** | **84.02%** | **76.29%** | **0.67%** | 678.3 |
+| `VSEC Test` (`9.341`) | **`Stage 2`: ViT5-base LoRA v2** | 84.59% | 62.80% | **79.10%** | 58.27% | 57.16% | 0.25% | 682.2 |
+| `VSEC Test` (`9.341`) | **`Full Cascade`: BamiBERT v2 + Qwen3-1.7B Ep2 (`tau=0.90`)** | **88.99%** | 56.88% | **79.97%** | 55.21% | 52.46% | **0.12%** | **48.8** |
+| `VSEC Test` (`9.341`) | **`Stage 2`: Qwen3-1.7B LoRA v2 (Ep2, +PLD)** | 87.87% | **63.54%** | **81.62%** | **61.89%** | **59.42%** | 0.13% | 916.2 |
+| `Stress14` (`700`, 14 nhóm) | **`Full Cascade`: BamiBERT v2 + Qwen3-1.7B Ep2 (`tau=0.90`)** | 84.93% | 73.93% | **82.47%** | 75.84% | 64.00% | **0.57%** | **33.1** |
+| `Stress14` (`700`, 14 nhóm) | **`Stage 2`: Qwen3-1.7B LoRA v2 (Ep2, +PLD)`** | **85.38%** | **84.13%** | **85.13%** | **84.02%** | **76.29%** | 0.67% | 678.3 |
 
 - **14 nhóm lỗi (`Stress14`):** `Qwen3-1.7B v2 (Ep2)` đạt **100.00% Exact (50/50)** ở lỗi UniKey ăn nhầm tiếng Anh (`06_ime_english`) và **100.00% Exact (50/50)** bảo vệ câu sạch code-switching (`14_clean_codeswitch`), dẫn đầu tổng thể **85.13% F0.5**.
 - **Control Tokens (PP 6):** Trên 1 mô hình duy nhất, `<casual>` giữ **95.0%–95.3%** teencode còn `<formal>` mở rộng **96.3%–97.7%** (độ chênh kiểm soát **91.3–93.0 điểm phần trăm**).

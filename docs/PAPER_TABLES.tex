@@ -60,6 +60,8 @@
 \textit{Ours (Cascade v2)} & \textbf{ViSoBERT v2 + ViT5 v2 ($\tau{=}0.90$)} & \textbf{79.60} & 74.49 & \textbf{78.53} & \textbf{70.13} & 57.80 & \textbf{1.41} & \textbf{60.4} & \textbf{208.5 / 673.0} \\
 \textit{Ours (Cascade v2)} & BamiBERT v2 + ViT5 v2 ($\tau{=}0.90$) & 79.28 & 74.77 & 78.34 & 69.71 & \textbf{58.37} & 1.42 & 66.5 & 229.5 / 695.6 \\
 \textit{Ours (Cascade v2)} & BamiBERT v2 + Qwen3-0.6B v2 ($\tau{=}0.90$) & 79.30 & 73.14 & 77.99 & 68.34 & 57.13 & 1.60 & 66.5 & 343.8 / 788.1 \\
+\textit{Ours (Cascade v2)} & BamiBERT v2 + Qwen3-1.7B Ep2 ($\tau{=}0.90$) & 78.98 & 72.58 & 77.61 & 69.25 & \textbf{59.62} & \textbf{1.29} & 66.5 & 470.2 / 1,146.4 \\
+\textit{Ours (Cascade v2)} & ViSoBERT v2 + Qwen3-1.7B Ep2 ($\tau{=}0.90$) & 79.25 & 72.24 & 77.74 & 68.92 & 58.95 & 1.30 & \textbf{60.4} & 443.6 / 1,151.1 \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -69,7 +71,7 @@
 % -----------------------------------------------------------------------------
 \begin{table*}[t]
 \centering
-\caption{Main results on the blind \textbf{VSEC Test} benchmark ($N = 9{,}341$, \texttt{formal} mode). At $\tau = 0.90$, Stage 1 resolves 55.7\% of sentences on CPU in $\sim$34\,ms, enabling \texttt{BamiBERT v2 + Qwen3-1.7B} to achieve \textbf{80.00\% F$_{0.5}$} and \textbf{0.09\% Over-Corr} at 48.7\,ms median latency (+10.97\% F$_{0.5}$ and 38$\times$ faster than Qwen-27B).}
+\caption{Main results on the blind \textbf{VSEC Test} benchmark ($N = 9{,}341$, \texttt{formal} mode). Standalone \texttt{Qwen3-1.7B Ep2 (+PLD)} sets the overall record at \textbf{81.62\% F$_{0.5}$} and \textbf{0.13\% Over-Corr} (+12.59\% F$_{0.5}$ over Qwen-27B). At $\tau = 0.90$, Stage 1 resolves 55.7\% of sentences on CPU, enabling \texttt{BamiBERT v2 + Qwen3-1.7B} to sustain \textbf{79.97\%--80.00\% F$_{0.5}$} at 48.8\,ms median latency (18.8$\times$ faster than standalone Stage 2 and 38$\times$ faster than Qwen-27B).}
 \label{tab:main_vsec}
 \small
 \begin{tabular}{llcccccccc}
@@ -84,11 +86,13 @@
 \textit{Ours (Stage 1 v2)} & Soft-Masked BamiBERT v2 (ONNX INT8) & 82.61 & 47.11 & 71.79 & 43.17 & 42.27 & 0.21 & 0.0 & 34.2 / 55.2 \\
 \midrule
 \textit{Ours (Stage 2 v2)} & Qwen3-0.6B LoRA v2 (+PLD) & 83.91 & 54.48 & 75.72 & 51.35 & 50.16 & 0.20 & 100.0 & 571.2 / 872.0 \\
-\textit{Ours (Stage 2 v2)} & \textbf{ViT5-base LoRA v2} (220M) & 84.59 & \textbf{62.80} & \textbf{79.10} & \textbf{58.27} & \textbf{57.16} & 0.25 & 100.0 & 682.2 / 1,172.8 \\
+\textit{Ours (Stage 2 v2)} & ViT5-base LoRA v2 (220M) & 84.59 & 62.80 & 79.10 & 58.27 & 57.16 & 0.25 & 100.0 & 682.2 / 1,172.8 \\
+\textit{Ours (Stage 2 v2)} & \textbf{Qwen3-1.7B LoRA v2 (Ep2, +PLD)} & \textbf{87.87} & \textbf{63.54} & \textbf{81.62} & \textbf{61.89} & \textbf{59.42} & \textbf{0.13} & 100.0 & 916.2 / 1,539.6 \\
 \midrule
 \textit{Ours (Cascade v2)} & BamiBERT v2 + Qwen3-0.6B v2 ($\tau{=}0.90$) & 85.71 & 51.86 & 75.81 & 49.02 & 47.53 & 0.16 & \textbf{44.3} & \textbf{47.9} / 888.8 \\
 \textit{Ours (Cascade v2)} & BamiBERT v2 + ViT5 v2 ($\tau{=}0.90$) & 86.48 & 56.89 & 78.33 & 53.65 & 51.91 & 0.18 & \textbf{44.3} & 48.7 / 1,134.5 \\
-\textit{Ours (Cascade v2)} & \textbf{BamiBERT v2 + Qwen3-1.7B Ep1 ($\tau{=}0.90$)} & \textbf{90.19} & 55.10 & \textbf{80.00} & 54.07 & 51.08 & \textbf{0.09} & \textbf{44.3} & \textbf{48.7} / 1,491.8 \\
+\textit{Ours (Cascade v2)} & BamiBERT v2 + Qwen3-1.7B Ep1 ($\tau{=}0.90$) & \textbf{90.19} & 55.10 & \textbf{80.00} & 54.07 & 51.08 & \textbf{0.09} & \textbf{44.3} & \textbf{48.7} / 1,491.8 \\
+\textit{Ours (Cascade v2)} & \textbf{BamiBERT v2 + Qwen3-1.7B Ep2 ($\tau{=}0.90$)} & 88.99 & \textbf{56.88} & 79.97 & \textbf{55.21} & \textbf{52.46} & 0.12 & \textbf{44.3} & 48.8 / 1,486.9 \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -182,6 +186,8 @@ No PLD & 78.85 & 72.17 & 62.49 & 668.5 & 1,785.5 \\
 \midrule
 \textbf{Overall (ALL 14, $N{=}700$)} & 82.06 & 83.48 & 83.81 & \textbf{85.13} \\
 \textbf{Overall Exact Match / Over-Corr $\downarrow$} & 71.86 / 1.04 & 73.14 / 0.87 & 72.29 / \textbf{0.54} & \textbf{76.29} / 0.67 \\
+\midrule
+\multicolumn{5}{l}{\footnotesize \textit{Cascade Reference ($\tau{=}0.90$, 45.6\% slow):} BamiBERT v2 + Qwen3-1.7B Ep2 = \textbf{82.47\% F$_{0.5}$} (0.57\% OC, \textbf{33.1\,ms} P50).} \\
 \bottomrule
 \end{tabular}
 \end{table*}

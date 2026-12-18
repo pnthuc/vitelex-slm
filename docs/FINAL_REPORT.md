@@ -42,6 +42,8 @@ Mọi câu huấn luyện đều đã qua bộ lọc 3 tầng (khớp chính xá
 | *Ours — Cascade v2* | **`ViSoBERT v2 + ViT5-base v2` (`tau=0,90`)** | **148M ONNX + 220M LoRA** | **79,60%** | 74,49% | **78,53%** | **70,13%** | 57,80% | 1,41% | **60,4%** | **208,5 / 673,0** |
 | *Ours — Cascade v2* | `BamiBERT v2 + ViT5-base v2` (`tau=0,90`) | 168M ONNX + 220M LoRA | 79,28% | 74,77% | 78,34% | 69,71% | **58,37%** | 1,42% | 66,5% | 229,5 / 695,6 |
 | *Ours — Cascade v2* | `BamiBERT v2 + Qwen3-0.6B v2` (`tau=0,90`) | 168M ONNX + 0,6B LoRA | 79,30% | 73,14% | 77,99% | 68,34% | 57,13% | 1,60% | 66,5% | 343,8 / 788,1 |
+| *Ours — Cascade v2* | `BamiBERT v2 + Qwen3-1.7B Ep2` (`tau=0,90`) | 168M ONNX + 1,7B LoRA | 78,98% | 72,58% | 77,61% | 69,25% | **59,62%** | **1,29%** | 66,5% | 470,2 / 1.146,4 |
+| *Ours — Cascade v2* | `ViSoBERT v2 + Qwen3-1.7B Ep2` (`tau=0,90`) | 148M ONNX + 1,7B LoRA | 79,25% | 72,24% | 77,74% | 68,92% | 58,95% | 1,30% | **60,4%** | 443,6 / 1.151,1 |
 
 > **Bước nhảy v1 → v2 trên `ViLexNorm Test`:** `ViT5-base` tăng **+19,79% F0.5** (`58,97% → 78,76%`), `Qwen3-0.6B` tăng **+5,22%** (`73,63% → 78,85%`), `Full Cascade` tăng **+4,65%** (`73,88% → 78,53%`), còn `Qwen3-1.7B Ep2` thiết lập kỷ lục **Exact Match `65,36%`** (+39,24% so với Teacher `Qwen-27B`).
 
@@ -55,12 +57,14 @@ Mọi câu huấn luyện đều đã qua bộ lọc 3 tầng (khớp chính xá
 | *Ours — Stage 1 v1* | `Dual-Head BamiBERT` (PP 3) | 158 MB ONNX INT8 (CPU) | 81,73% | 36,91% | 65,76% | 34,36% | 33,02% | 0,15% | 0% | **16,8 / 33,3** |
 | *Ours — Stage 1 v2* | `Soft-Masked BamiBERT v2` (PP 2) | 168 MB ONNX INT8 (CPU) | 82,61% | 47,11% | **71,79%** | 43,17% | 42,27% | 0,21% | 0% | 34,2 / 55,2 |
 | *Ours — Stage 2 v2* | `Qwen3-0.6B LoRA v2 (+PLD)` | 0,6B + 20M (T4) | 83,91% | 54,48% | 75,72% | 51,35% | 50,16% | 0,20% | 100% | 571,2 / 872,0 |
-| *Ours — Stage 2 v2* | **`ViT5-base LoRA v2`** | **220M + 13M (T4)** | 84,59% | **62,80%** | **79,10%** | **58,27%** | **57,16%** | 0,25% | 100% | 682,2 / 1.172,8 |
+| *Ours — Stage 2 v2* | `ViT5-base LoRA v2` | 220M + 13M (T4) | 84,59% | 62,80% | 79,10% | 58,27% | 57,16% | 0,25% | 100% | 682,2 / 1.172,8 |
+| *Ours — Stage 2 v2* | **`Qwen3-1.7B LoRA v2 (Ep2, +PLD)`** | **1,7B + 17M (T4)** | **87,87%** | **63,54%** | **81,62%** | **61,89%** | **59,42%** | **0,13%** | 100% | 916,2 / 1.539,6 |
 | *Ours — Cascade v2* | `BamiBERT v2 + Qwen3-0.6B v2` (`tau=0,90`) | 168M ONNX + 0,6B LoRA | 85,71% | 51,86% | 75,81% | 49,02% | 47,53% | 0,16% | **44,3%** | **47,9 / 888,8** |
 | *Ours — Cascade v2* | `BamiBERT v2 + ViT5-base v2` (`tau=0,90`) | 168M ONNX + 220M LoRA | 86,48% | 56,89% | 78,33% | 53,65% | 51,91% | 0,18% | **44,3%** | 48,7 / 1.134,5 |
-| *Ours — Cascade v2* | **`BamiBERT v2 + Qwen3-1.7B Ep1` (`tau=0,90`)** | **168M ONNX + 1,7B LoRA** | **90,19%** | 55,10% | **80,00%** | 54,07% | 51,08% | **0,09%** | **44,3%** | **48,7 / 1.491,8** |
+| *Ours — Cascade v2* | `BamiBERT v2 + Qwen3-1.7B Ep1` (`tau=0,90`) | 168M ONNX + 1,7B LoRA | **90,19%** | 55,10% | **80,00%** | 54,07% | 51,08% | **0,09%** | **44,3%** | **48,7 / 1.491,8** |
+| *Ours — Cascade v2* | **`BamiBERT v2 + Qwen3-1.7B Ep2` (`tau=0,90`)** | **168M ONNX + 1,7B LoRA** | 88,99% | **56,88%** | **79,97%** | **55,21%** | **52,46%** | 0,12% | **44,3%** | **48,8 / 1.486,9** |
 
-> **Phát hiện nổi bật trên `VSEC Test`:** Kiến trúc 2 tầng `BamiBERT v2 + Qwen3-1.7B` đạt **`80,00%` F0.5 · `90,19%` Precision · `0,09%` Over-Correction** ở độ trễ trung vị chỉ **`48,7 ms`** (55,7% câu giải quyết xong ngay tại Stage 1 ONNX INT8 CPU) — vượt Teacher `Qwen-27B` **+10,97% F0.5** và **nhanh hơn 38×**! *(Đánh giá bổ sung bản `Qwen3-1.7B Ep2` trên `VSEC Test` đang chạy trên Kaggle Acc #2 và sẽ được cập nhật ngay khi hoàn tất.)*
+> **Phát hiện nổi bật trên `VSEC Test` (`N = 9.341`):** `Qwen3-1.7B LoRA v2 (Ep2, +PLD)` thiết lập đỉnh toàn bài báo **`81,62%` F0.5 · `61,89%` ERR · `59,42%` Exact · `0,13%` Over-Correction** (+12,59% F0.5 so với Teacher `Qwen-27B`!). Khi chạy trong kiến trúc 2 tầng `BamiBERT v2 + Qwen3-1.7B Ep2` (`tau=0,90`), 55,7% câu giải quyết ngay trên CPU giúp đạt **`79,97%` F0.5** (Ep1 `80,00%`) tại độ trễ trung vị chỉ **`48,8 ms`** — **nhanh hơn 18,8× so với Standalone Stage 2 và 38,3× so với `Qwen-27B`**!
 
 ---
 
@@ -86,7 +90,7 @@ Mọi câu huấn luyện đều đã qua bộ lọc 3 tầng (khớp chính xá
 | `14_clean_codeswitch` *(Câu sạch & Code-switching)* | **100,00%** | **100,00%** | **100,00%** | **100,00%** *(0% Over-Corr)* |
 | **TỔNG 14 NHÓM (`N = 700`) — F0.5 / ERR / Exact / OC↓** | 82,06% / 81,07% / 71,86% / 1,04% | 83,48% / 82,91% / 73,14% / 0,87% | 83,81% / 81,79% / 72,29% / **0,54%** | 🏆**85,13% / 84,02% / 76,29% / 0,67%** |
 
-*Tham chiếu nhanh:* `Stage 1 BamiBERT v2` (1-pass CPU, `23,3 ms`) đạt **`73,80%`** F0.5 (`0,50%` OC); `Cascade BamiBERT v2 + Qwen3-0.6B v2` đạt **`80,92%`** tại P50 chỉ **`33,9 ms`** (chỉ đẩy 45,6% câu sang Slow Path).
+*Tham chiếu nhanh:* `Stage 1 BamiBERT v2` (1-pass CPU, `23,3 ms`) đạt **`73,80%`** F0.5 (`0,50%` OC); `Cascade BamiBERT v2 + Qwen3-0.6B v2` đạt **`80,92%`** tại `33,9 ms`; **`Cascade BamiBERT v2 + Qwen3-1.7B Ep2`** đạt **`82,47%` F0.5 · `0,57%` OC** tại độ trễ P50 chỉ **`33,1 ms`** (vượt `ViT5 v2` standalone `82,06%` trong khi nhanh hơn **11,8×**!).
 
 ---
 
@@ -118,4 +122,4 @@ Mọi câu huấn luyện đều đã qua bộ lọc 3 tầng (khớp chính xá
 ## 5. Checkpoint & Artefact v2 đã lưu cục bộ
 - **Stage 1 v2 ONNX INT8:** `outputs/kaggle_stage1_v2/{ckpt_bamibert_softmasked_v2, ckpt_visobert_softmasked_v2}/`
 - **Stage 2 v2 LoRA Adapters:** `outputs/kaggle_stage2_v2_vit5/ckpt_vit5_lora_v2/` (`49,5 MB`), `outputs/kaggle_stage2_v2_qwen/ckpt_qwen3_06b_lora_v2/` (`80,8 MB`), `outputs/kaggle_stage2_v2_qwen17b_ep2/ckpt_qwen3_17b_lora_v2/` (`69,8 MB`)
-- **Raw Benchmark Logs:** `outputs/kaggle_cascade_v2/final_paper_tables_v2.md`, `outputs/kaggle_stage2_v2_vit5/stage2_vit5_v2_results.md`, `outputs/kaggle_stage2_v2_qwen/stage2_qwen_v2_results.md`, `outputs/kaggle_stage2_v2_qwen17b_ep2/stage2_qwen17b_v2_ep2_results.md`
+- **Raw Benchmark Logs:** `outputs/kaggle_cascade_v2/final_paper_tables_v2.md`, `outputs/kaggle_qwen17b_ep2_vsec/qwen17b_ep2_vsec_cascade.md`, `outputs/kaggle_stage2_v2_vit5/stage2_vit5_v2_results.md`, `outputs/kaggle_stage2_v2_qwen/stage2_qwen_v2_results.md`, `outputs/kaggle_stage2_v2_qwen17b_ep2/stage2_qwen17b_v2_ep2_results.md`
