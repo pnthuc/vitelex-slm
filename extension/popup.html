@@ -4,40 +4,199 @@
   <meta charset="utf-8" />
   <title>ViTelex-SLM</title>
   <style>
-    body { width: 270px; margin: 0; padding: 14px; font-family: system-ui, -apple-system, sans-serif; color: #0F172A; background: #F8FAFC; font-size: 13px; }
-    h1 { margin: 0 0 10px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #94A3B8; display: inline-block; }
-    .dot.ok { background: #0E7490; }
-    .dot.err { background: #DC2626; }
-    label { display: block; margin: 10px 0 4px; font-weight: 600; color: #334155; }
-    select { width: 100%; padding: 6px 8px; border: 1px solid #CBD5E1; border-radius: 4px; background: #fff; color: #0F172A; }
-    .keys { margin-top: 12px; padding-top: 10px; border-top: 1px solid #E2E8F0; color: #475569; line-height: 1.55; font-size: 12px; }
-    kbd { background: #E2E8F0; padding: 1px 5px; border-radius: 3px; font-family: Consolas, monospace; font-size: 11px; color: #0F172A; }
-    a { color: #0E7490; text-decoration: none; font-weight: 600; }
+    :root {
+      --paper: #FAF8F4;
+      --paper-alt: #F2EFE8;
+      --ink: #141413;
+      --ink-muted: #57534E;
+      --ink-soft: #78716C;
+      --rule: #D6D3CD;
+      --rule-light: #E7E4DC;
+      --ok: #166534;
+      --accent: #991B1B;
+      --serif: "Lora", Georgia, "Times New Roman", serif;
+      --sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      width: 306px;
+      margin: 0;
+      padding: 16px 18px 15px;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .masthead {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--ink);
+    }
+    .masthead h1 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+
+    .mode-tabs {
+      display: inline-flex;
+      gap: 11px;
+    }
+    .mode-btn {
+      border: 0;
+      background: transparent;
+      padding: 2px 0;
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+    }
+    .mode-btn:hover { color: var(--ink); }
+    .mode-btn[aria-pressed="true"] {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--ink);
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 11px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ink-soft);
+      flex-shrink: 0;
+    }
+    .dot.ok { background: var(--ok); }
+    .dot.err { background: var(--accent); }
+
+    .fields {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      margin-top: 13px;
+    }
+    .field label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+    select {
+      width: 100%;
+      padding: 7px 9px;
+      font-family: var(--sans);
+      font-size: 12.5px;
+      color: var(--ink);
+      background: var(--paper-alt);
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    select:focus { border-color: var(--ink); outline: none; }
+
+    .footer {
+      margin-top: 14px;
+      padding-top: 11px;
+      border-top: 1px solid var(--rule-light);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+    .key-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    kbd {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink);
+      background: var(--paper-alt);
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      padding: 0 4px;
+    }
+    .studio-link {
+      margin-top: 7px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+    .studio-link:hover { text-decoration: underline; text-underline-offset: 3px; }
   </style>
 </head>
 <body>
-  <h1>ViTelex-SLM <span id="status-dot" class="dot" title="Trạng thái server"></span></h1>
-  <div id="status-text" style="font-size:12px;color:#475569;">Đang kiểm tra server cục bộ...</div>
+  <header class="masthead">
+    <h1>ViTelex-SLM</h1>
+    <div class="mode-tabs" role="group" aria-label="Chế độ chuẩn hóa">
+      <button type="button" class="mode-btn" id="btn-casual" aria-pressed="true">Casual</button>
+      <button type="button" class="mode-btn" id="btn-formal" aria-pressed="false">Formal</button>
+    </div>
+  </header>
 
-  <label for="mode">Chế độ mặc định</label>
-  <select id="mode">
-    <option value="casual">Casual (giữ teencode, sửa lỗi phím/dấu)</option>
-    <option value="formal">Formal (chuẩn hóa toàn diện)</option>
-  </select>
-
-  <label for="model">Mô hình Stage 1 (ONNX INT8)</label>
-  <select id="model">
-    <option value="bamibert_softmasked">Soft-Masked BamiBERT (đa miền, VSEC #1)</option>
-    <option value="visobert_softmasked">Soft-Masked ViSoBERT (mạng xã hội #1)</option>
-    <option value="bamibert_dualhead">Dual-Head BamiBERT (1-pass nhanh nhất)</option>
-  </select>
-
-  <div class="keys">
-    <div><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> sửa ô đang gõ theo chế độ đã chọn</div>
-    <div><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> sửa ngay sang Formal</div>
-    <div style="margin-top:8px;"><a href="http://127.0.0.1:8787" target="_blank">Mở Web Studio cục bộ</a></div>
+  <div class="status">
+    <span id="status-dot" class="dot" aria-hidden="true"></span>
+    <span id="status-text">Đang kiểm tra server cục bộ...</span>
   </div>
+
+  <div class="fields">
+    <div class="field">
+      <label for="model">Tầng 1 (Fast Path · CPU)</label>
+      <select id="model">
+        <option value="bamibert_softmasked">Soft-Masked BamiBERT v2 (ONNX INT8)</option>
+        <option value="visobert_softmasked">Soft-Masked ViSoBERT v2 (ONNX INT8)</option>
+        <option value="bamibert_dualhead">Dual-Head BamiBERT (ONNX INT8)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="stage2">Tầng 2 (Slow Path · Offline)</label>
+      <select id="stage2">
+        <option value="off">Tắt (chỉ Tầng 1 · ~15 ms)</option>
+      </select>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="key-row">
+      <span><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></span>
+      <span>Sửa theo chế độ đang chọn</span>
+    </div>
+    <div class="key-row">
+      <span><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></span>
+      <span>Chuẩn hóa ngay sang Formal</span>
+    </div>
+    <a class="studio-link" href="http://127.0.0.1:8787" target="_blank">Mở Web Studio cục bộ</a>
+  </footer>
+
   <script src="popup.js"></script>
 </body>
 </html>
